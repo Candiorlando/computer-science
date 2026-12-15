@@ -672,6 +672,8 @@ export interface BusinessSignupInput {
   title: string;
   scopeRole: BusinessScopeRole;
   orgName: string;
+  existingOrgId?: string;
+  portalAccess?: boolean;
 }
 
 export function registerBusinessUser(
@@ -682,7 +684,7 @@ export function registerBusinessUser(
   const email = input.email.toLowerCase().trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     return { ok: false, error: "Enter a valid work email." };
-  if (input.password.length < 6)
+  if (input.portalAccess !== false && input.password.length < 6)
     return { ok: false, error: "Password must be at least 6 characters." };
   if (!input.orgName.trim())
     return { ok: false, error: "Organization name is required." };
@@ -691,11 +693,11 @@ export function registerBusinessUser(
 
   const user: BusinessUser = {
     email,
-    password: input.password,
+    password: input.portalAccess === false ? "" : input.password,
     name: `${input.firstName.trim()} ${input.lastName.trim()}`,
     title: input.title.trim() || "—",
     scopeRole: input.scopeRole,
-    orgId: "org-" + slugify(input.orgName),
+    orgId: input.existingOrgId || "org-" + slugify(input.orgName),
     orgName: input.orgName.trim(),
     role: "business",
   };
@@ -715,6 +717,8 @@ export interface VendorSignupInput {
   credentials: string;
   vendorOrgName: string;
   vendorType: VendorType;
+  existingOrgId?: string;
+  portalAccess?: boolean;
 }
 
 export function registerVendorUser(
@@ -725,7 +729,7 @@ export function registerVendorUser(
   const email = input.email.toLowerCase().trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     return { ok: false, error: "Enter a valid work email." };
-  if (input.password.length < 6)
+  if (input.portalAccess !== false && input.password.length < 6)
     return { ok: false, error: "Password must be at least 6 characters." };
   if (!input.vendorOrgName.trim())
     return { ok: false, error: "Vendor organization name is required." };
@@ -734,10 +738,10 @@ export function registerVendorUser(
 
   const user: VendorUser = {
     email,
-    password: input.password,
+    password: input.portalAccess === false ? "" : input.password,
     name: `${input.firstName.trim()} ${input.lastName.trim()}`,
     credentials: input.credentials.trim() || "—",
-    vendorOrgId: "vendor-" + slugify(input.vendorOrgName),
+    vendorOrgId: input.existingOrgId || "vendor-" + slugify(input.vendorOrgName),
     vendorOrgName: input.vendorOrgName.trim(),
     vendorType: input.vendorType,
     role: "vendor",
@@ -748,6 +752,50 @@ export function registerVendorUser(
     window.localStorage.setItem(VENDOR_SIGNUP_KEY, JSON.stringify(all));
   }
   return { ok: true, user };
+}
+
+export function grantPortalPassword(
+  kind: "business" | "vendor" | "partner",
+  email: string,
+  password: string,
+  recordId: string,
+): { ok: true } | { ok: false; error: string } {
+  if (password.length < 6) return { ok: false, error: "Password must be at least 6 characters." };
+  const key = email.toLowerCase().trim();
+  if (kind === "business") {
+    const existing = getAllBusinessUsers()[key];
+    if (!existing) return { ok: false, error: "No record matches this invitation." };
+    if (existing.orgId !== recordId) return { ok: false, error: "This invitation is for a different record." };
+    if (existing.password) return { ok: false, error: "This contact already has portal access." };
+    const stored = loadBusinessSignups();
+    stored[key] = { ...existing, password };
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(BUSINESS_SIGNUP_KEY, JSON.stringify(stored));
+    }
+    return { ok: true };
+  }
+  if (kind === "vendor") {
+    const existing = getAllVendorUsers()[key];
+    if (!existing) return { ok: false, error: "No record matches this invitation." };
+    if (existing.vendorOrgId !== recordId) return { ok: false, error: "This invitation is for a different record." };
+    if (existing.password) return { ok: false, error: "This contact already has portal access." };
+    const stored = loadVendorSignups();
+    stored[key] = { ...existing, password };
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(VENDOR_SIGNUP_KEY, JSON.stringify(stored));
+    }
+    return { ok: true };
+  }
+  const existing = getAllPartnerUsers()[key];
+  if (!existing) return { ok: false, error: "No record matches this invitation." };
+  if (existing.partnerOrgId !== recordId) return { ok: false, error: "This invitation is for a different record." };
+  if (existing.password) return { ok: false, error: "This contact already has portal access." };
+  const stored = loadPartnerSignups();
+  stored[key] = { ...existing, password };
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(PARTNER_SIGNUP_KEY, JSON.stringify(stored));
+  }
+  return { ok: true };
 }
 
 function slugify(s: string): string {
@@ -1020,6 +1068,8 @@ export interface PartnerSignupInput {
   partnerOrgName: string;
   partnerOrgType: PartnerOrgType;
   participatesInCustomizedEmployment: boolean;
+  existingOrgId?: string;
+  portalAccess?: boolean;
 }
 
 export function registerPartnerUser(
@@ -1030,7 +1080,7 @@ export function registerPartnerUser(
   const email = input.email.toLowerCase().trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     return { ok: false, error: "Enter a valid work email." };
-  if (input.password.length < 6)
+  if (input.portalAccess !== false && input.password.length < 6)
     return { ok: false, error: "Password must be at least 6 characters." };
   if (!input.partnerOrgName.trim())
     return { ok: false, error: "Organization name is required." };
@@ -1041,10 +1091,10 @@ export function registerPartnerUser(
     };
   const user: EmploymentPartnerUser = {
     email,
-    password: input.password,
+    password: input.portalAccess === false ? "" : input.password,
     name: `${input.firstName.trim()} ${input.lastName.trim()}`,
     title: input.title.trim() || "—",
-    partnerOrgId: "partner-" + slugify(input.partnerOrgName),
+    partnerOrgId: input.existingOrgId || "partner-" + slugify(input.partnerOrgName),
     partnerOrgName: input.partnerOrgName.trim(),
     partnerOrgType: input.partnerOrgType,
     participatesInCustomizedEmployment:

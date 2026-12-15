@@ -13,6 +13,10 @@ import {
   type ClientUser,
 } from "@/lib/users";
 import { FORENSIC_SUBTYPE_LABEL, type ForensicSubtype } from "@/lib/new-case";
+import { buildBusiness, buildPartner, buildVendor } from "@/lib/directory-entries";
+import { loadBusinessOrgs, loadVendorOrgs, saveBusinessOrgs, saveVendorOrgs } from "@/lib/business-portal";
+import { loadPartnerOrgs, savePartnerOrgs } from "@/lib/employment-partners";
+import { PORTAL_INVITE_NOTE } from "@/lib/portal-invites";
 
 /* ═══════════════════════════════════════════════════════════════════════
    AddEntityModal — counselor-initiated entity creation with invite email.
@@ -163,40 +167,65 @@ export function AddEntityModal({ counselor, onClose, onSuccess, initial }: Props
             counselorName: `${counselor.name}, ${counselor.credentials}`,
           });
           break;
-        case "business":
-          result = registerBusinessUser({
-            firstName,
-            lastName,
+        case "business": {
+          const built = buildBusiness({
+            legalName: orgName,
+            contact: `${firstName} ${lastName}`.trim(),
             email,
-            password: tempPassword,
-            title: jobTitle,
-            scopeRole,
-            orgName,
-          });
+            businessStatus: "prospect",
+          }, Object.keys(loadBusinessOrgs()));
+          if (!built.ok) { result = built; break; }
+          const orgs = loadBusinessOrgs();
+          orgs[built.org.id] = built.org;
+          saveBusinessOrgs(orgs);
+          result = email.trim()
+            ? registerBusinessUser({
+                firstName, lastName, email, password: "", title: jobTitle, scopeRole, orgName,
+                existingOrgId: built.org.id, portalAccess: false,
+              })
+            : { ok: true };
           break;
-        case "vendor":
-          result = registerVendorUser({
-            firstName,
-            lastName,
+        }
+        case "vendor": {
+          const built = buildVendor({
+            legalName: vendorOrgName,
+            contact: `${firstName} ${lastName}`.trim(),
             email,
-            password: tempPassword,
-            credentials,
-            vendorOrgName,
             vendorType,
-          });
+          }, Object.keys(loadVendorOrgs()));
+          if (!built.ok) { result = built; break; }
+          const orgs = loadVendorOrgs();
+          orgs[built.org.id] = built.org;
+          saveVendorOrgs(orgs);
+          result = email.trim()
+            ? registerVendorUser({
+                firstName, lastName, email, password: "", credentials, vendorOrgName, vendorType,
+                existingOrgId: built.org.id, portalAccess: false,
+              })
+            : { ok: true };
           break;
-        case "partner":
-          result = registerPartnerUser({
-            firstName,
-            lastName,
+        }
+        case "partner": {
+          const built = buildPartner({
+            legalName: partnerOrgName,
+            contact: `${firstName} ${lastName}`.trim(),
             email,
-            password: tempPassword,
-            title: partnerTitle,
-            partnerOrgName,
             partnerOrgType,
-            participatesInCustomizedEmployment: participatesCE,
-          });
+            customizedEmployment: participatesCE,
+          }, Object.keys(loadPartnerOrgs()));
+          if (!built.ok) { result = built; break; }
+          const orgs = loadPartnerOrgs();
+          orgs[built.org.id] = built.org;
+          savePartnerOrgs(orgs);
+          result = email.trim()
+            ? registerPartnerUser({
+                firstName, lastName, email, password: "", title: partnerTitle, partnerOrgName, partnerOrgType,
+                participatesInCustomizedEmployment: participatesCE,
+                existingOrgId: built.org.id, portalAccess: false,
+              })
+            : { ok: true };
           break;
+        }
       }
 
       if (!result.ok) {
@@ -204,8 +233,16 @@ export function AddEntityModal({ counselor, onClose, onSuccess, initial }: Props
         return;
       }
 
-      const sendInvite = entityType !== "client" || (emailClient && email.trim().length > 0);
+      const sendInvite = entityType === "client" && emailClient && email.trim().length > 0;
       if (!sendInvite) {
+        if (entityType !== "client") {
+          setSuccess(`${ENTITY_LABELS[entityType]} "${firstName} ${lastName}" saved. ${PORTAL_INVITE_NOTE}`);
+          setTimeout(() => {
+            onSuccess();
+            onClose();
+          }, 1200);
+          return;
+        }
         setSuccess(`${ENTITY_LABELS[entityType]} "${firstName} ${lastName}" created. No invitation was sent.`);
         setTimeout(() => {
           onSuccess();
@@ -225,14 +262,6 @@ export function AddEntityModal({ counselor, onClose, onSuccess, initial }: Props
           email,
           counselorName: counselor.name,
           counselorEmail: counselor.email,
-          organizationName:
-            entityType === "business"
-              ? orgName
-              : entityType === "vendor"
-                ? vendorOrgName
-                : entityType === "partner"
-                  ? partnerOrgName
-                  : undefined,
         }),
       });
 

@@ -8,9 +8,9 @@ import {
   type BusinessScopeRole,
   type VendorType,
 } from "@/lib/users";
-import { DemoAccessNotice } from "@/components/DemoAccessNotice";
 import { BusinessDemoAccounts } from "@/components/public-demo/business-accounts";
 import { DEMO_ACCESS_ENABLED } from "@/lib/demo-access";
+import { PORTAL_INVITE_NOTE } from "@/lib/portal-invites";
 import { loadSession, saveSession } from "@/lib/session";
 import { seedBusinessPortal } from "@/lib/business-portal-seed";
 
@@ -503,7 +503,7 @@ function FinalCta() {
             Get started
           </p>
           <h2 className="text-4xl tracking-tight">
-            Pick a path. Sign in or stand up an account in 60 seconds.
+            Sign in if you already have portal access.
           </h2>
           <BusinessDemoAccounts />
         </div>
@@ -528,14 +528,10 @@ function FinalCta() {
           </div>
           {tab === "signin" ? (
             <SignInPanel />
-          ) : !DEMO_ACCESS_ENABLED ? (
-            <div className="p-6">
-              <DemoAccessNotice className="text-sm text-ink/75" />
-            </div>
-          ) : tab === "signup-business" ? (
-            <BusinessSignUpPanel onDone={() => setTab("signin")} />
           ) : (
-            <VendorSignUpPanel onDone={() => setTab("signin")} />
+            <div className="p-6">
+              <p className="text-sm text-ink/75">{PORTAL_INVITE_NOTE}</p>
+            </div>
           )}
         </div>
       </div>

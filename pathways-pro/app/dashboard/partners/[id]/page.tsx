@@ -35,6 +35,7 @@ import { threadsForUser, type MessageThread } from "@/lib/messages";
 import { seedPartnerDemo } from "@/lib/partner-seed";
 import { recordCaseOpen } from "@/lib/recent-cases";
 import { DirectoryFacts } from "@/components/DirectoryFacts";
+import { PortalInviteButton } from "@/components/PortalInviteButton";
 
 type Tab =
   | "overview"
@@ -120,6 +121,7 @@ export default function CounselorPartnerCaseFile() {
           <h1 className="text-3xl font-semibold">{data.org.legalName}</h1>
           <div className="flex items-center gap-2">
             <Link href={`/dashboard/partners/${partnerId}/edit`} className="text-sm border border-ink/20 px-3 py-1.5 rounded-md">Edit</Link>
+            <PortalInviteButton counselor={user} kind="partner" recordId={partnerId} orgName={data.org.legalName} email={data.org.email} contactName={data.org.primaryContact} />
             <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-semibold bg-emerald-100 text-emerald-900">
               Employment Partner{data.org.status ? ` · ${data.org.status}` : ""}
             </span>

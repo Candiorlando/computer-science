@@ -12,6 +12,7 @@ import {
   placementsForPartner,
 } from "@/lib/employment-partners";
 import { seedPartnerDemo } from "@/lib/partner-seed";
+import { PortalInviteButton } from "@/components/PortalInviteButton";
 
 export default function CounselorPartnersIndex() {
   const router = useRouter();
@@ -59,6 +60,9 @@ export default function CounselorPartnersIndex() {
                 href={`/dashboard/partners/${o.id}`}
                 className="saas-card block hover:no-underline"
               >
+                <div className="mb-3" onClick={(event) => { event.preventDefault(); event.stopPropagation(); }}>
+                  <PortalInviteButton counselor={user} kind="partner" recordId={o.id} orgName={o.legalName} email={o.email} contactName={o.primaryContact} />
+                </div>
                 <div className="flex items-baseline justify-between gap-3 flex-wrap mb-1">
                   <h2 className="text-lg font-semibold">{o.legalName}</h2>
                   <div className="flex gap-1.5 flex-wrap">

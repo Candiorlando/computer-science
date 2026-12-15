@@ -34,6 +34,7 @@ import {
   type ServiceRequest,
 } from "@/lib/service-requests";
 import { getAllBusinessUsers } from "@/lib/users";
+import { PortalInviteButton } from "@/components/PortalInviteButton";
 import { seedBusinessPortal } from "@/lib/business-portal-seed";
 
 export default function CounselorBusinessView() {
@@ -186,7 +187,7 @@ export default function CounselorBusinessView() {
           order on the spot — it lands in your queue pre-approved and ready
           to draft.
         </p>
-        <BusinessClientList rows={data.orgRollup} />
+        <BusinessClientList rows={data.orgRollup} counselor={user} />
       </section>
 
       {/* Service Requests Queue (NEW — pre-release counselor review) */}
@@ -334,7 +335,7 @@ interface BusinessOrgRollup {
   deliveredCount: number;
 }
 
-function BusinessClientList({ rows }: { rows: BusinessOrgRollup[] }) {
+function BusinessClientList({ rows, counselor }: { rows: BusinessOrgRollup[]; counselor: CounselorUser }) {
   if (rows.length === 0) {
     return (
       <Empty>
@@ -375,6 +376,9 @@ function BusinessClientList({ rows }: { rows: BusinessOrgRollup[] }) {
             {row.org.industry} · {row.org.hqCity}, {row.org.hqState} ·{" "}
             {row.org.size} employees
           </p>
+          <div className="mt-3">
+            <PortalInviteButton counselor={counselor} kind="business" recordId={row.org.id} orgName={row.org.legalName} email={row.org.email} contactName={row.org.primaryContact} />
+          </div>
           {row.org.primaryContact && (
             <p className="text-xs text-ink/55 mt-0.5">
               {row.org.primaryContact}

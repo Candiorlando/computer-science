@@ -29,6 +29,7 @@ import { CaseAssessmentsPanel } from "@/components/CaseAssessmentsPanel";
 import { threadsForUser, type MessageThread } from "@/lib/messages";
 import { recordCaseOpen } from "@/lib/recent-cases";
 import { DirectoryFacts } from "@/components/DirectoryFacts";
+import { PortalInviteButton } from "@/components/PortalInviteButton";
 
 type Tab =
   | "overview"
@@ -124,6 +125,7 @@ export default function CounselorVendorCaseFile() {
           <h1 className="text-3xl font-semibold">{data.org.legalName}</h1>
           <div className="flex items-center gap-2">
             <Link href={`/dashboard/vendors/${vendorId}/edit`} className="text-sm border border-ink/20 px-3 py-1.5 rounded-md">Edit</Link>
+            <PortalInviteButton counselor={user} kind="vendor" recordId={vendorId} orgName={data.org.legalName} email={data.org.email} contactName={data.org.primaryContact} />
             <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-900">
               Vendor · {data.org.status}
             </span>

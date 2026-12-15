@@ -1,34 +1,102 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { KeyRound, Lock, CheckCircle2, ShieldCheck } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { CheckCircle2, KeyRound, Lock } from "lucide-react";
+import {
+  markPortalInviteClaimed,
+  openPortalAccount,
+  PORTAL_INVITE_NOTE,
+  portalRoleLabel,
+  type PortalInviteRecord,
+} from "@/lib/portal-invites";
+import { saveSession } from "@/lib/session";
+import { getAllBusinessUsers, getAllPartnerUsers, getAllVendorUsers } from "@/lib/users";
 
-/**
- * Claim Account / Accept Invitation — UI mockup.
- *
- * In production this page receives a signed token via the URL
- * (e.g. /claim-account?token=xxx) that identifies the invited user.
- * Here we show the UI shell so the visual flow is complete.
- */
 export default function ClaimAccountPage() {
+  return (
+    <div className="min-h-[80vh] flex items-center justify-center px-4 py-10">
+      <Suspense fallback={<p className="text-sm text-ink/60">Checking invitation…</p>}>
+        <ClaimAccountForm />
+      </Suspense>
+    </div>
+  );
+}
+
+function ClaimAccountForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const token = searchParams.get("token") ?? "";
+  const [invite, setInvite] = useState<PortalInviteRecord | null>(null);
+  const [lookupError, setLookupError] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
 
-  // Mock invitation context — in production, decoded from the token
-  const invitation = {
-    name: "Maria Gonzalez",
-    email: "maria.gonzalez@summit-crp.org",
-    role: "Vendor",
-    organization: "Summit Community Rehabilitation",
-  };
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    (async () => {
+      const response = await fetch("/api/portal-invites/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (cancelled) return;
+      if (!response.ok) {
+        setLookupError(body.error ?? "This invitation is not valid.");
+        return;
+      }
+      setInvite(body.invite);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  if (!token) {
+    return (
+      <div className="w-full max-w-md space-y-4 text-center">
+        <h1 className="text-2xl font-semibold">Portal invitation</h1>
+        <p className="text-sm text-ink/70">{PORTAL_INVITE_NOTE}</p>
+        <Link href="/" className="text-sm text-accent underline">Back to home</Link>
+      </div>
+    );
+  }
+
+  if (lookupError) {
+    return (
+      <div className="w-full max-w-md space-y-4 text-center">
+        <h1 className="text-2xl font-semibold">Invitation unavailable</h1>
+        <p className="text-sm text-ink/70">{lookupError}</p>
+      </div>
+    );
+  }
+
+  if (!invite) {
+    return <p className="text-sm text-ink/60">Checking invitation…</p>;
+  }
+
+  if (done) {
+    return (
+      <div className="w-full max-w-md text-center space-y-4">
+        <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
+        <h1 className="text-2xl font-semibold">Portal access is ready</h1>
+        <p className="text-sm text-ink/70">You can sign in with {invite.email}.</p>
+        <button type="button" onClick={() => router.push("/login")} className="bg-accent text-white text-sm font-semibold px-4 py-2 rounded-md">
+          Go to sign in
+        </button>
+      </div>
+    );
+  }
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
     setError("");
-
+    if (!invite) return;
     if (password.length < 8) {
       setError("Password must be at least 8 characters.");
       return;
@@ -37,142 +105,57 @@ export default function ClaimAccountPage() {
       setError("Passwords do not match.");
       return;
     }
-
-    // In production: POST to API to finalize account creation.
-    setSubmitted(true);
-  }
-
-  if (submitted) {
-    return (
-      <div className="min-h-[80vh] flex items-center justify-center px-4">
-        <div className="w-full max-w-md text-center space-y-6">
-          <div className="w-16 h-16 rounded-full bg-emerald-100 grid place-items-center mx-auto">
-            <CheckCircle2 className="w-8 h-8 text-emerald-600" />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Account Created
-          </h1>
-          <p className="text-ink/65 text-sm max-w-sm mx-auto">
-            Your account has been set up successfully. You can now sign in
-            with your email and the password you just created.
-          </p>
-          <Link
-            href="/login"
-            className="inline-flex bg-accent text-cream font-semibold px-6 py-3 rounded-md hover:bg-accent/90 transition text-sm"
-          >
-            Go to Sign In
-          </Link>
-        </div>
-      </div>
-    );
+    const result = openPortalAccount(invite, password);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    markPortalInviteClaimed(invite.id);
+    const user =
+      invite.kind === "business"
+        ? getAllBusinessUsers()[invite.email]
+        : invite.kind === "vendor"
+          ? getAllVendorUsers()[invite.email]
+          : getAllPartnerUsers()[invite.email];
+    if (user) saveSession({ ...user, password: "" });
+    setDone(true);
   }
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center px-4">
-      <div className="w-full max-w-md space-y-6">
-        {/* Header */}
-        <div className="text-center space-y-2">
-          <div className="w-14 h-14 rounded-full bg-accent/10 grid place-items-center mx-auto">
-            <KeyRound className="w-7 h-7 text-accent" />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Accept Invitation
-          </h1>
-          <p className="text-sm text-ink/60">
-            Set your password to activate your account
-          </p>
-        </div>
-
-        {/* Card */}
-        <div className="bg-white border border-ink/15 rounded-xl shadow-sm p-6 space-y-6">
-          {/* Invitation context */}
-          <div className="bg-cream border border-ink/10 rounded-lg p-4 space-y-2">
-            <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-accent font-semibold">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Invitation Details
+    <div className="w-full max-w-md space-y-6">
+      <div className="text-center space-y-2">
+        <KeyRound className="w-7 h-7 text-accent mx-auto" />
+        <h1 className="text-2xl font-semibold">Accept portal invitation</h1>
+        <p className="text-sm text-ink/60">{PORTAL_INVITE_NOTE}</p>
+      </div>
+      <div className="bg-white border border-ink/15 rounded-xl p-6 space-y-5">
+        <dl className="grid grid-cols-2 gap-y-1.5 text-sm">
+          <dt className="text-ink/50">Organization</dt>
+          <dd className="font-medium">{invite.orgName}</dd>
+          <dt className="text-ink/50">Role</dt>
+          <dd className="font-medium capitalize">{portalRoleLabel(invite.kind)}</dd>
+          <dt className="text-ink/50">Email</dt>
+          <dd className="font-medium">{invite.email}</dd>
+          <dt className="text-ink/50">Invited by</dt>
+          <dd className="font-medium">{invite.counselorName}</dd>
+        </dl>
+        {error && <p className="text-sm text-red-700">{error}</p>}
+        <form onSubmit={submit} className="space-y-4">
+          <label className="block text-sm">
+            Create password
+            <div className="relative mt-1">
+              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink/40" />
+              <input type="password" required minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} className="w-full pl-10 pr-3 py-2.5 border border-ink/15 rounded-md text-sm" />
             </div>
-            <dl className="grid grid-cols-2 gap-y-1.5 text-sm">
-              <dt className="text-ink/50">Name</dt>
-              <dd className="font-medium">{invitation.name}</dd>
-              <dt className="text-ink/50">Email</dt>
-              <dd className="font-medium">{invitation.email}</dd>
-              <dt className="text-ink/50">Role</dt>
-              <dd className="font-medium">{invitation.role}</dd>
-              <dt className="text-ink/50">Organization</dt>
-              <dd className="font-medium">{invitation.organization}</dd>
-            </dl>
-          </div>
-
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-2.5 rounded-md">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="new-password"
-                className="text-sm font-medium text-ink/80"
-              >
-                Create Password
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink/40" />
-                <input
-                  id="new-password"
-                  type="password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimum 8 characters"
-                  className="w-full pl-10 pr-4 py-2.5 border border-ink/15 rounded-md text-sm bg-cream/50 focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="confirm-password"
-                className="text-sm font-medium text-ink/80"
-              >
-                Confirm Password
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink/40" />
-                <input
-                  id="confirm-password"
-                  type="password"
-                  required
-                  value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                  placeholder="Repeat your password"
-                  className="w-full pl-10 pr-4 py-2.5 border border-ink/15 rounded-md text-sm bg-cream/50 focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              className="w-full bg-accent text-cream font-semibold py-3 rounded-md hover:bg-accent/90 transition text-sm"
-            >
-              Create Account
-            </button>
-          </form>
-
-          <p className="text-center text-xs text-ink/50">
-            By creating your account you agree to the{" "}
-            <Link href="/terms" className="text-accent hover:underline">
-              Terms of Service
-            </Link>{" "}
-            and{" "}
-            <Link href="/privacy" className="text-accent hover:underline">
-              Privacy Policy
-            </Link>
-            .
-          </p>
-        </div>
+          </label>
+          <label className="block text-sm">
+            Confirm password
+            <input type="password" required value={confirm} onChange={(event) => setConfirm(event.target.value)} className="mt-1 w-full px-3 py-2.5 border border-ink/15 rounded-md text-sm" />
+          </label>
+          <button type="submit" className="w-full bg-accent text-white font-semibold py-3 rounded-md text-sm">
+            Create portal access
+          </button>
+        </form>
       </div>
     </div>
   );

@@ -9,6 +9,7 @@ import { getAllVendorUsers } from "@/lib/users";
 import { loadVendorOrgs, loadCoachingLogs } from "@/lib/business-portal";
 import { authorizationsByVendor } from "@/lib/business-portal";
 import { loadServiceRequests } from "@/lib/service-requests";
+import { PortalInviteButton } from "@/components/PortalInviteButton";
 
 export default function CounselorVendorsIndex() {
   const router = useRouter();
@@ -72,6 +73,9 @@ export default function CounselorVendorsIndex() {
               <p className="text-xs text-ink/65">
                 {primary?.name ?? org.primaryContact ?? "No contact listed"} · {primary?.credentials ?? org.serviceCategories ?? org.vendorType} · {org.hqCity}, {org.hqState}
               </p>
+              <div className="mt-3" onClick={(event) => { event.preventDefault(); event.stopPropagation(); }}>
+                <PortalInviteButton counselor={user} kind="vendor" recordId={org.id} orgName={org.legalName} email={org.email ?? primary?.email} contactName={org.primaryContact ?? primary?.name} />
+              </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-xs">
                 <Mini label="Active auths" value={auths.filter((a) => a.status === "active").length} />
                 <Mini label="Pending auths" value={auths.filter((a) => a.status === "requested").length} />
