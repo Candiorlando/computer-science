@@ -381,6 +381,7 @@ export function LeftNav() {
         @media (max-width: 768px) {
           .leftnav {
             width: 60px;
+            overflow: hidden;
           }
           .leftnav :global(.leftnav-label) {
             display: none;
