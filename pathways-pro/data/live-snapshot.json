@@ -1,0 +1,25 @@
+{
+  "captured": "2026-12-15",
+  "note": "Copied from a successful public retrieval. Used only when a later live call fails. Do not add estimated figures.",
+  "bls": [
+    {"seriesId": "OEUN000000000000041201101", "year": "2025", "value": 3089410},
+    {"seriesId": "OEUS170000000000041201101", "year": "2025", "value": 139630},
+    {"seriesId": "OEUM001698000000041201101", "year": "2025", "value": 99240},
+    {"seriesId": "OEUN000000000000041201113", "year": "2025", "value": 32880},
+    {"seriesId": "OEUS170000000000041201113", "year": "2025", "value": 34490},
+    {"seriesId": "OEUM001698000000041201113", "year": "2025", "value": 35010},
+    {"seriesId": "ORUP1000022W00000662", "year": "2025", "value": 61.2}
+  ],
+  "projections": [
+    {
+      "soc": "41-2011",
+      "baseYear": "2024",
+      "projYear": "2034",
+      "base": 3157200,
+      "projected": 2843600,
+      "change": -313600,
+      "percentChange": -9.9,
+      "openings": 542600
+    }
+  ]
+}

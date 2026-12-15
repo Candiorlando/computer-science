@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { findClientByCaseId } from "@/lib/users";
 import { profileForClient } from "@/lib/new-case";
 import { LocalLaborMarket } from "@/components/LocalLaborMarket";
+import type { LiveReport } from "@/lib/live-data/load";
+import { bibliography, formatReferences, staticFilterSources } from "@/lib/live-data/source";
 import { transferableOccupations } from "@/lib/labor-market";
 import {
   AGE_LABEL,
@@ -41,8 +43,10 @@ const FREQS = Object.keys(FREQ_LABEL) as Freq[];
 type SavedSet = {
   id: string;
   savedAt: string;
+  generatedAt?: string;
   profile: VocationalProfile;
   hypotheticals: Hypothetical[];
+  references?: LiveReport["references"];
 };
 
 function loadSaved(caseId: string): SavedSet[] {
@@ -85,6 +89,9 @@ export function HypoFilterGenerator() {
   const [saved, setSaved] = useState<SavedSet[]>([]);
   const [jobQuery, setJobQuery] = useState("");
   const [notice, setNotice] = useState("");
+  const [report, setReport] = useState<LiveReport | null>(null);
+  const [savedReferences, setSavedReferences] = useState<LiveReport["references"] | null>(null);
+  const [generatedAt, setGeneratedAt] = useState("");
 
   useEffect(() => {
     setSaved(loadSaved(profile.caseId));
@@ -127,8 +134,10 @@ export function HypoFilterGenerator() {
     const entry: SavedSet = {
       id: `hf-${Date.now()}`,
       savedAt: new Date().toISOString(),
+      generatedAt: generatedAt || new Date().toISOString(),
       profile,
       hypotheticals,
+      references: report?.references ?? savedReferences ?? staticFilterSources(),
     };
     saveSet(entry);
     const templates = JSON.parse(window.localStorage.getItem(TEMPLATE_KEY) || "{}");
@@ -139,11 +148,15 @@ export function HypoFilterGenerator() {
   }
 
   function download() {
-    const lines = results.flatMap((result) => [
+    const references = bibliography(report?.references ?? savedReferences ?? staticFilterSources());
+    const lines = [
+      `Case ${profile.caseId} ${profile.clientName}`,
+      `Generated ${generatedAt || new Date().toISOString()}`,
+      ...results.flatMap((result) => [
       result.label,
       result.wording,
       result.reason,
-      `National economy: ${result.otherCount} occupations inside this hypothetical, ${result.nationalTotal.toLocaleString("en-US")} jobs. Source: 2024 workbook national DOT estimates.`,
+      `National economy: ${result.otherCount} occupations inside this hypothetical, ${result.nationalTotal.toLocaleString("en-US")} jobs. Source: 2024 workbook national DOT estimates. ${report?.workbook.url ?? "https://www.dol.gov/agencies/oalj/topics/libraries/LIBDOT"}`,
       ...result.pastWork.flatMap((work) => [
         `Past work ${work.title}${work.dot ? ` DOT ${work.dot}` : ""}: ${work.national == null ? "national count not in workbook" : `${work.national.toLocaleString("en-US")} national jobs, 2024 workbook`}`,
         work.generally,
@@ -165,10 +178,13 @@ export function HypoFilterGenerator() {
         .sort((a, b) => (b.national ?? 0) - (a.national ?? 0))
         .map(
           (job) =>
-            `${job.withinHypothetical ? "inside" : "outside"}  ${job.title}  DOT ${job.dot}  SVP ${job.svp}  ${job.strength}  national ${job.national ?? "not in workbook"} (2024 workbook)`,
+            `${job.withinHypothetical ? "inside" : "outside"}  ${job.title}  DOT ${job.dot}  SVP ${job.svp}  ${job.strength}  national ${job.national ?? "not in workbook"} (2024 workbook, static DOT 1991)`,
         ),
       "",
-    ]);
+    ]),
+      "References",
+      formatReferences(references),
+    ];
     const blob = new Blob([lines.join("\n")], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -180,6 +196,11 @@ export function HypoFilterGenerator() {
 
   return (
     <section id="hypo-filter" aria-label="Hypo Filter Generator" className="space-y-4">
+      <div className="hidden print:block space-y-1">
+        <h1 className="text-2xl">Hypothetical filter</h1>
+        <p>Case {profile.caseId}. {profile.clientName}.</p>
+        <p>Generated {generatedAt ? new Date(generatedAt).toLocaleString("en-US", { timeZone: "UTC" }) : "not yet generated"} UTC.</p>
+      </div>
       <div className="saas-card space-y-4">
         <div className="flex items-baseline justify-between gap-3 flex-wrap">
           <div>
@@ -187,9 +208,10 @@ export function HypoFilterGenerator() {
             <p className="text-sm text-ink/65 mt-1 max-w-3xl">
               Build the hypotheticals a judge or attorney would pose, then
               filter this case workbook of DOT occupations against them.
-              National job numbers are 2024 workbook DOT estimates for
-              significant numbers in the national economy. A labor-market
-              lookup adds BLS OEWS national, state, and metro figures beside them.
+              National job numbers in the filter are the 2024 workbook DOT estimates.
+              The Dictionary of Occupational Titles (1991) is static. BLS OEWS,
+              ORS, O*NET, and employment projections are loaded live beside them,
+              each with its government source.
             </p>
           </div>
           <button type="button" className="text-sm text-emerald-700 hover:underline" onClick={useDemoCase}>
@@ -198,7 +220,7 @@ export function HypoFilterGenerator() {
         </div>
         {notice ? <p className="text-sm text-emerald-800">{notice}</p> : null}
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="no-print grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <Field label="Case ID">
             <input
               value={profile.caseId}
@@ -255,6 +277,7 @@ export function HypoFilterGenerator() {
           </Field>
         </div>
 
+        <div className="no-print">
         <PastWorkEditor
           work={profile.pastWork}
           query={jobQuery}
@@ -264,8 +287,9 @@ export function HypoFilterGenerator() {
         />
 
         <RfcEditor rfc={rfc} onChange={setRfc} />
+        </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="no-print flex flex-wrap gap-2">
           <button type="button" className="grad-tealblue text-white font-semibold px-4 py-2 rounded-md text-sm" onClick={generate}>
             Generate hypotheticals
           </button>
@@ -276,7 +300,7 @@ export function HypoFilterGenerator() {
             Export text
           </button>
           <button type="button" className="border border-ink/20 px-4 py-2 rounded-md text-sm" onClick={() => window.print()} disabled={!results.length}>
-            Print
+            Print / Save as PDF
           </button>
         </div>
       </div>
@@ -286,6 +310,7 @@ export function HypoFilterGenerator() {
         return (
           <article key={item.id} className="saas-card space-y-3">
             <h3 className="text-lg font-semibold">{item.label}</h3>
+            <p className="hidden print:block whitespace-pre-wrap">{item.wording}</p>
             <textarea
               value={item.wording}
               rows={4}
@@ -294,7 +319,7 @@ export function HypoFilterGenerator() {
                 next[index] = { ...item, wording: e.target.value };
                 setHypotheticals(next);
               }}
-              className={`${inputClass} w-full`}
+              className={`${inputClass} w-full print:hidden`}
             />
             {result ? <ResultView result={result} profile={profile} /> : null}
           </article>
@@ -304,6 +329,10 @@ export function HypoFilterGenerator() {
       <LocalLaborMarket
         profile={profile}
         onLocation={(location) => setProfile({ ...profile, location })}
+        onReport={(next) => {
+          setReport(next);
+          if (next?.retrievedAt) setGeneratedAt(next.retrievedAt);
+        }}
         results={results}
       />
 
@@ -319,6 +348,8 @@ export function HypoFilterGenerator() {
                   onClick={() => {
                     setProfile({ ...demoProfile(), ...item.profile, location: item.profile.location ?? demoProfile().location });
                     setHypotheticals(item.hypotheticals);
+                    setSavedReferences(item.references ?? null);
+                    setGeneratedAt(item.generatedAt ?? item.savedAt);
                   }}
                 >
                   {new Date(item.savedAt).toLocaleString()} · {item.hypotheticals.length} hypotheticals
@@ -583,7 +614,7 @@ function ResultView({ result, profile }: { result: ReturnType<typeof filterHypot
           rows={result.bySvp.map((row) => ({ key: String(row.svp), label: `SVP ${row.svp}`, tally: row.tally }))}
         />
       </div>
-      <div className="flex flex-wrap gap-2 items-end">
+      <div className="no-print flex flex-wrap gap-2 items-end">
         <Field label="Group or filter by exertion">
           <select value={exertion} onChange={(e) => setExertion(e.target.value as "all" | Exertion)} className={inputClass}>
             <option value="all">All exertional levels</option>
@@ -625,7 +656,7 @@ function ResultView({ result, profile }: { result: ReturnType<typeof filterHypot
         {" "}Inside this view: {shownInside.length}, {shownNational.toLocaleString("en-US")} national jobs (2024 workbook).
         {" "}Full hypothetical: {result.otherCount} occupations, {result.nationalTotal.toLocaleString("en-US")} national jobs.
       </p>
-      <ul className="space-y-1 max-h-80 overflow-auto">
+      <ul className="space-y-1 max-h-80 overflow-auto print:max-h-none print:overflow-visible">
         {ordered.map((job) => (
           <li key={job.dot}>
             <span className={job.withinHypothetical ? "text-emerald-800" : "text-ink/45"}>
