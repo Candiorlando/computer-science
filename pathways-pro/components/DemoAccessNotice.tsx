@@ -10,7 +10,7 @@ export function DemoAccessNotice({
 }: {
   className?: string;
 }) {
-  return <p className={className}>{DEMO_INVITE_ONLY_MESSAGE}</p>;
+  return <span className={`block ${className}`}>{DEMO_INVITE_ONLY_MESSAGE}</span>;
 }
 
 export function DemoPathLink({
