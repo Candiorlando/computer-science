@@ -442,6 +442,19 @@ model LoginAttempt {
   @@index([email, createdAt])
 }
 
+model DemoInvite {
+  id        String    @id @default(cuid())
+  requestId String
+  email     String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([requestId])
+  @@index([email])
+}
+
 model OutboundMessage {
   id        String   @id @default(cuid())
   toEmail   String

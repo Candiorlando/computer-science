@@ -100,61 +100,131 @@ export default function ApprovalQueuePage() {
 
 function DemoApprovalQueue() {
   const [requests, setRequests] = useState<Array<{ id: string; name: string; email: string; organization: string; status: string; expiresAt?: string }>>([]);
+  const [defaultBody, setDefaultBody] = useState("");
   const [notice, setNotice] = useState("");
-  const [issued, setIssued] = useState("");
+  const [testLink, setTestLink] = useState("");
 
-  useEffect(() => {
+  function reload() {
     fetch("/api/admin/demo-requests").then(async (response) => {
       if (!response.ok) return;
       const body = await response.json();
       setRequests(body.requests ?? []);
+      setDefaultBody(body.defaultBody ?? "");
     }).catch(() => undefined);
-  }, [notice]);
-
-  async function act(id: string, action: "approve" | "revoke" | "notify") {
-    const response = await fetch("/api/admin/demo-requests", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, action }),
-    });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      setNotice(body.error || "The demo queue is unavailable until DATABASE_URL is set.");
-      return;
-    }
-    if (action === "approve") {
-      setIssued(`Demo approved for ${body.email}. Access ends ${new Date(body.expiresAt).toLocaleString()}. Temporary password: ${body.temporaryPassword}. No email was sent.`);
-    } else if (action === "notify") {
-      setNotice("The notice was stored. No email was sent.");
-    } else {
-      setNotice("Demo access was revoked.");
-    }
   }
+
+  useEffect(() => {
+    reload();
+  }, []);
 
   return (
     <section className="space-y-3">
       <h2 className="text-xl font-semibold">Demo requests</h2>
-      <p className="text-sm text-ink/65">Only the master admin can approve these. Approving creates a 14-day account in its own organization. Nothing is emailed unless you choose Notify.</p>
+      <p className="text-sm text-ink/65">Approve and send a one-time link. The email never contains a password. Nothing is sent until you click the button.</p>
       {notice ? <p className="text-sm">{notice}</p> : null}
-      {issued ? <p className="text-sm border border-amber-300 bg-amber-50 rounded-md p-3">{issued}</p> : null}
+      {testLink ? (
+        <p className="text-sm border border-amber-300 bg-amber-50 rounded-md p-3">
+          Email was not sent. Resend is not configured. Test link, shown only here: <a className="underline break-all" href={testLink}>{testLink}</a>
+        </p>
+      ) : null}
       {requests.length === 0 ? <p className="text-sm text-ink/55">No stored demo requests yet.</p> : (
-        <ul className="space-y-2">
+        <ul className="space-y-3">
           {requests.map((request) => (
-            <li key={request.id} className="border border-ink/10 rounded-lg p-3 text-sm flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="font-semibold">{request.name}</div>
-                <div className="text-ink/60">{request.email} · {request.organization} · {request.status}</div>
-              </div>
-              <div className="flex gap-2">
-                {request.status === "pending" ? <button type="button" className="px-3 py-1 rounded-md bg-emerald-700 text-white" onClick={() => act(request.id, "approve")}>Approve</button> : null}
-                {request.status === "approved" ? <button type="button" className="px-3 py-1 rounded-md border" onClick={() => act(request.id, "notify")}>Notify</button> : null}
-                {request.status === "approved" ? <button type="button" className="px-3 py-1 rounded-md border" onClick={() => act(request.id, "revoke")}>Revoke</button> : null}
-              </div>
-            </li>
+            <InviteRow
+              key={request.id}
+              request={request}
+              defaultBody={defaultBody}
+              onDone={(message, link) => {
+                setNotice(message);
+                setTestLink(link);
+                reload();
+              }}
+            />
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+function InviteRow({
+  request,
+  defaultBody,
+  onDone,
+}: {
+  request: { id: string; name: string; email: string; organization: string; status: string };
+  defaultBody: string;
+  onDone: (message: string, link: string) => void;
+}) {
+  const [subject, setSubject] = useState("Your Pathways Pro demo");
+  const [message, setMessage] = useState(defaultBody);
+  const [open, setOpen] = useState(false);
+  const statusLabel: Record<string, string> = {
+    pending: "Pending",
+    sent: "Sent",
+    "not-sent": "Not emailed",
+    accepted: "Accepted",
+    expired: "Expired",
+    revoked: "Revoked",
+  };
+
+  async function send(action: "approve" | "send") {
+    const response = await fetch("/api/admin/demo-requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: request.id, action, subject, message }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      onDone(body.error || "The demo queue is unavailable until DATABASE_URL is set.", "");
+      return;
+    }
+    onDone(
+      body.emailSent ? `Invite emailed to ${body.email}.` : `Account is ready for ${body.email}. The email was not sent.`,
+      body.inviteUrl ?? "",
+    );
+    setOpen(false);
+  }
+
+  async function revoke() {
+    const response = await fetch("/api/admin/demo-requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: request.id, action: "revoke" }),
+    });
+    const body = await response.json().catch(() => ({}));
+    onDone(response.ok ? "Demo access was revoked." : (body.error || "Revoke failed."), "");
+  }
+
+  return (
+    <li className="border border-ink/10 rounded-lg p-3 text-sm space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="font-semibold">{request.name}</div>
+          <div className="text-ink/60">{request.email} · {request.organization}</div>
+        </div>
+        <span className="text-xs uppercase tracking-wider font-semibold">{statusLabel[request.status] ?? request.status}</span>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {request.status === "pending" ? <button type="button" className="px-3 py-1 rounded-md bg-emerald-700 text-white" onClick={() => { setMessage(defaultBody); setOpen(true); }}>Approve & send invite</button> : null}
+        {request.status === "sent" || request.status === "not-sent" || request.status === "accepted" ? <button type="button" className="px-3 py-1 rounded-md border" onClick={() => { setMessage(defaultBody); setOpen(true); }}>Send invite</button> : null}
+        {request.status !== "revoked" && request.status !== "pending" ? <button type="button" className="px-3 py-1 rounded-md border" onClick={revoke}>Revoke</button> : null}
+      </div>
+      {open ? (
+        <div className="space-y-2">
+          <label className="block text-xs">Subject
+            <input value={subject} onChange={(event) => setSubject(event.target.value)} className="mt-1 w-full border border-ink/15 rounded-md px-2 py-1" />
+          </label>
+          <label className="block text-xs">Invite text
+            <textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={8} className="mt-1 w-full border border-ink/15 rounded-md px-2 py-1 font-mono" />
+          </label>
+          <p className="text-xs text-ink/55">{"{{inviteLink}}"} becomes a one-time link when you send. The message does not include a password.</p>
+          <button type="button" className="px-3 py-1 rounded-md bg-emerald-700 text-white" onClick={() => send(request.status === "pending" ? "approve" : "send")}>
+            {request.status === "pending" ? "Approve & send invite" : "Send invite"}
+          </button>
+        </div>
+      ) : null}
+    </li>
   );
 }
 
