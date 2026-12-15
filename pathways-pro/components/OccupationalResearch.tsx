@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { findClientByCaseId } from "@/lib/users";
-import { primarySoc } from "@/lib/labor-market";
+import { primarySoc, STATE_FIPS } from "@/lib/labor-market";
 import {
   APPORTIONMENT,
   ONET_ATTRIBUTION,
@@ -102,7 +102,7 @@ export function OccupationalResearch({ caseId }: { caseId: string }) {
           ))}
         </ul>
         {detail ? <OccupationCard dot={detail.job.dot} mode={mode} socCode={socCode} /> : <p>No bundled occupation matches.</p>}
-        {socCode ? <LiveFigures soc={socCode} /> : null}
+        {socCode ? <LiveFigures soc={socCode} place={client?.location ?? null} /> : null}
       </section>
 
       <section className="saas-card space-y-3">
@@ -135,21 +135,33 @@ export function OccupationalResearch({ caseId }: { caseId: string }) {
   );
 }
 
-function LiveFigures({ soc }: { soc: string }) {
+function citedCount(point: { value?: number | null; source?: { origin?: string; referencePeriod?: string | null } } | undefined): string {
+  if (point?.value == null || !Number.isFinite(Number(point.value))) return "not available";
+  const period = point.source?.referencePeriod ? `, ${point.source.referencePeriod}` : "";
+  return `${Number(point.value).toLocaleString("en-US")} (${point.source?.origin ?? "source not stated"}${period})`;
+}
+
+function LiveFigures({ soc, place }: { soc: string; place: { zip?: string; city?: string; state?: string; county?: string } | null }) {
   const [text, setText] = useState("Requesting live BLS figures…");
+  const state = place?.state?.trim().toUpperCase() ?? "";
+  const stateFips = STATE_FIPS[state] ?? "";
   useEffect(() => {
     let cancelled = false;
+    if (!place?.zip || !stateFips) {
+      setText("This case has no state and ZIP, so state and metro OEWS were not requested. National figures need a place on the case.");
+      return;
+    }
     (async () => {
       const response = await fetch("/api/labor-market", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          zip: "60601",
-          city: "Chicago",
-          state: "IL",
-          stateFips: "17",
-          cbsa: "16980",
-          areaName: "Chicago-Naperville-Elgin, IL-IN",
+          zip: place.zip,
+          city: place.city ?? "",
+          state,
+          stateFips,
+          cbsa: "",
+          areaName: [place.county, place.city, state].filter(Boolean).join(", "),
           socs: [soc],
           dots: [],
           refresh: false,
@@ -158,21 +170,23 @@ function LiveFigures({ soc }: { soc: string }) {
       const payload = await response.json();
       if (cancelled) return;
       const national = payload.national?.bySoc?.[soc]?.employment;
-      const state = payload.state?.bySoc?.[soc]?.employment;
+      const stateRow = payload.state?.bySoc?.[soc]?.employment;
       const metro = payload.metropolitan?.bySoc?.[soc]?.employment;
       const wage = payload.national?.bySoc?.[soc]?.median;
       const outlook = payload.outlook?.[soc.slice(0, 7)];
+      const stateLabel = payload.place?.stateName || state;
+      const metroLabel = payload.place?.areaName || "Metro";
       setText([
-        national ? `National OEWS employment ${Number(national.value).toLocaleString("en-US")} (${national.source?.origin}, ${national.source?.referencePeriod}).` : "National OEWS employment not available.",
-        state ? `State ${Number(state.value).toLocaleString("en-US")}.` : "",
-        metro ? `Metro ${Number(metro.value).toLocaleString("en-US")}.` : "",
-        wage?.value != null ? `National median annual wage ${Number(wage.value).toLocaleString("en-US")}.` : "",
-        outlook?.base?.value != null ? `Outlook base ${Number(outlook.base.value).toLocaleString("en-US")} (${outlook.base.source?.referencePeriod}).` : "",
+        `National OEWS employment ${citedCount(national)}.`,
+        `${stateLabel} OEWS employment ${citedCount(stateRow)}.`,
+        metro ? `${metroLabel} OEWS employment ${citedCount(metro)}.` : `${metroLabel}: no metropolitan area code is stored, so a metro figure was not requested.`,
+        `National median annual wage ${citedCount(wage)}.`,
+        outlook?.base?.value != null ? `Outlook base ${Number(outlook.base.value).toLocaleString("en-US")} (${outlook.base.source?.referencePeriod}).` : "Outlook base not available.",
         ORS_STRENGTH_NOTE,
-      ].filter(Boolean).join(" "));
+      ].join(" "));
     })();
     return () => { cancelled = true; };
-  }, [soc]);
+  }, [soc, place?.zip, place?.city, place?.county, state, stateFips]);
   return <p className="text-sm">{text}</p>;
 }
 
