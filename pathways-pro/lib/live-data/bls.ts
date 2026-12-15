@@ -12,6 +12,15 @@ export function latestAnnual(data: BlsPoint[] | undefined): AnnualPoint | null {
   return pickPoint(data, (point) => point.period === "A01");
 }
 
+export function annualForYear(data: BlsPoint[] | undefined, year: string | null | undefined): AnnualPoint | null {
+  if (!year) return latestAnnual(data);
+  const row = (data ?? []).find((point) => point.period === "A01" && point.year === year && point.value && point.value !== "-");
+  if (!row?.year || row.value == null) return null;
+  const value = Number(row.value);
+  if (!Number.isFinite(value)) return null;
+  return { year: row.year, value };
+}
+
 export function latestMonth(data: BlsPoint[] | undefined): AnnualPoint | null {
   const rows = (data ?? [])
     .filter((point) => /^M(0[1-9]|1[0-2])$/.test(point.period ?? "") && point.year && point.value && point.value !== "-")
@@ -42,6 +51,7 @@ export async function fetchBlsAnnual(
     startYear: number;
     endYear: number;
     monthly?: boolean;
+    year?: string | null;
   },
 ): Promise<{ points: Map<string, AnnualPoint | null>; messages: string[]; ok: boolean }> {
   const points = new Map<string, AnnualPoint | null>();
@@ -84,7 +94,7 @@ export async function fetchBlsAnnual(
     }
     for (const series of body.Results?.series ?? []) {
       if (!series.seriesID) continue;
-      points.set(series.seriesID, options.monthly ? latestMonth(series.data) : latestAnnual(series.data));
+      points.set(series.seriesID, options.monthly ? latestMonth(series.data) : annualForYear(series.data, options.year));
     }
   }
   return { points, messages, ok };

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { TestimonyScriptPanel } from "@/components/TestimonyScript";
+import { loadProfileVersions } from "@/lib/claimant-profile";
 import { caseAccess } from "@/lib/counselor-cases";
 import { loadSession } from "@/lib/session";
 import { findClientByCaseId, type CounselorUser } from "@/lib/users";
@@ -271,6 +272,19 @@ export default function ForensicWorkspacePage() {
 
       <section className="saas-card space-y-3">
         <h2 className="text-xl font-semibold">Transferable skills</h2>
+        <button
+          type="button"
+          className="no-print text-sm underline"
+          onClick={() => {
+            const current = loadProfileVersions(caseId)[0];
+            if (!current) return;
+            const dots = current.profile.pastWork.map((work) => work.dot).filter(Boolean).join(" ");
+            const svp = current.profile.pastWork.map((work) => `SVP ${work.svp}`).join(", ");
+            update({ ...workspace, tsaDots: dots, tsaSvp: svp, workHistory: current.profile.pastWork.map((work) => work.title).filter(Boolean).join("; ") });
+          }}
+        >
+          Use saved claimant profile
+        </button>
         <input value={workspace.tsaDots} onChange={(event) => update({ ...workspace, tsaDots: event.target.value })} placeholder="DOT codes" className="w-full border border-ink/15 rounded-md px-3 py-2 text-sm" />
         <input value={workspace.tsaFields} onChange={(event) => update({ ...workspace, tsaFields: event.target.value })} placeholder="Work fields" className="w-full border border-ink/15 rounded-md px-3 py-2 text-sm" />
         <input value={workspace.tsaMpsms} onChange={(event) => update({ ...workspace, tsaMpsms: event.target.value })} placeholder="MPSMS" className="w-full border border-ink/15 rounded-md px-3 py-2 text-sm" />
