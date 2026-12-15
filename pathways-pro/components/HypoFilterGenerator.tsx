@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CLIENTS } from "@/lib/users";
+import { LocalLaborMarket } from "@/components/LocalLaborMarket";
 import {
   AGE_LABEL,
   CASE_TYPE_LABEL,
@@ -280,6 +281,12 @@ export function HypoFilterGenerator() {
         );
       })}
 
+      <LocalLaborMarket
+        profile={profile}
+        onLocation={(location) => setProfile({ ...profile, location })}
+        results={results}
+      />
+
       {saved.length > 0 && (
         <div className="saas-card">
           <h3 className="font-semibold">Saved on this case</h3>
@@ -290,7 +297,7 @@ export function HypoFilterGenerator() {
                   type="button"
                   className="text-emerald-700 hover:underline"
                   onClick={() => {
-                    setProfile(item.profile);
+                    setProfile({ ...demoProfile(), ...item.profile, location: item.profile.location ?? demoProfile().location });
                     setHypotheticals(item.hypotheticals);
                   }}
                 >

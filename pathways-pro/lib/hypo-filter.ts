@@ -86,6 +86,17 @@ export type RfcLimits = {
   absencesPerMonth: number;
 };
 
+export type CaseLocation = {
+  street: string;
+  zip: string;
+  city: string;
+  county: string;
+  state: string;
+  stateFips: string;
+  cbsa: string;
+  areaName: string;
+};
+
 export type VocationalProfile = {
   caseId: string;
   clientName: string;
@@ -94,6 +105,7 @@ export type VocationalProfile = {
   education: EducationLevel;
   transferableSkills: string;
   pastWork: PastWork[];
+  location: CaseLocation;
 };
 
 export type Hypothetical = {
@@ -512,6 +524,16 @@ export function demoProfile(): VocationalProfile {
     ageCategory: "younger",
     education: "high-school",
     transferableSkills: "No transferable skills. Past work is unskilled, SVP 2.",
+    location: {
+      street: "",
+      zip: "60601",
+      city: "Chicago",
+      county: "Cook",
+      state: "IL",
+      stateFips: "17",
+      cbsa: "16980",
+      areaName: "Chicago-Naperville-Elgin, IL-IN",
+    },
     pastWork: [
       {
         id: "pw-cashier",
