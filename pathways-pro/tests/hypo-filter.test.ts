@@ -1,33 +1,58 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { filterHypothetical } from "../lib/hypo-filter.ts";
+import {
+  demoProfile,
+  filterHypothetical,
+  precludesAllWork,
+  standardSequence,
+  openRfc,
+} from "../lib/hypo-filter";
 
-test("a sedentary unskilled hypothetical keeps only matching demo occupations", () => {
-  const result = filterHypothetical({
-    name: "Sedentary unskilled",
-    strengthCeiling: "sedentary",
-    skillCeiling: "unskilled",
-    sitStand: false,
-    offTaskPrecludes: false,
-  });
-  assert.ok(result.kept.length > 0);
-  for (const occ of result.kept) {
-    assert.equal(occ.strength, "sedentary");
-    assert.ok(occ.jobZone <= 2);
-  }
-  assert.ok(result.dropped.some((occ) => occ.title === "Carpenter"));
-  assert.equal(result.precluded, false);
+test("demo case past work is the cashier and a light hypothetical can still do it", () => {
+  const profile = demoProfile();
+  assert.equal(profile.caseId, "VR-DEMO-0002");
+  assert.equal(profile.pastWork[0]?.dot, "211.462-010");
+  const [first] = standardSequence(profile, openRfc("light"));
+  const result = filterHypothetical(profile, first!);
+  assert.equal(result.precludedAll, false);
+  assert.match(result.pastWork[0]!.generally, /Able to perform as generally performed/);
+  assert.ok(result.otherCount > 0);
+  assert.ok(result.otherWork.every((job) => job.strength === "sedentary" || job.strength === "light"));
 });
 
-test("off-task above the demo screen drops the whole list", () => {
-  const result = filterHypothetical({
-    name: "Off task",
-    strengthCeiling: "heavy",
-    skillCeiling: "skilled",
-    sitStand: false,
-    offTaskPrecludes: true,
+test("the last standard hypothetical precludes all work", () => {
+  const profile = demoProfile();
+  const sequence = standardSequence(profile, openRfc("medium"));
+  assert.equal(sequence.length, 4);
+  const last = filterHypothetical(profile, sequence[3]!);
+  assert.equal(last.precludedAll, true);
+  assert.equal(last.otherCount, 0);
+  assert.match(sequence[3]!.wording, /Hypothetical 4/);
+});
+
+test("off-task above 10 percent precludes unskilled work", () => {
+  const reason = precludesAllWork({ ...openRfc("sedentary"), offTaskPercent: 15 });
+  assert.ok(reason);
+});
+
+test("a heavy military example is not past work at sedentary", () => {
+  const profile = demoProfile();
+  profile.pastWork.push({
+    id: "army",
+    military: true,
+    branch: "US Army",
+    title: "Infantryman",
+    dot: "",
+    svp: 4,
+    skill: "semi-skilled",
+    exertionGenerally: "heavy",
+    exertionActually: "heavy",
+    tasks: "Foot patrol and land navigation.",
+    acquiredSkills: "Stamina and teamwork.",
   });
-  assert.equal(result.kept.length, 0);
-  assert.ok(result.dropped.length > 0);
-  assert.equal(result.precluded, true);
+  const hypo = standardSequence(profile, openRfc("sedentary"))[0]!;
+  const result = filterHypothetical(profile, hypo);
+  const army = result.pastWork.find((item) => item.id === "army");
+  assert.match(army?.generally ?? "", /Not able to perform as generally performed/);
+  assert.match(army?.generally ?? "", /military title/);
 });

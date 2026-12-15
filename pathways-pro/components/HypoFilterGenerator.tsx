@@ -1,171 +1,558 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { CLIENTS } from "@/lib/users";
 import {
+  AGE_LABEL,
+  CASE_TYPE_LABEL,
+  EDUCATION_LABEL,
+  EXERTION_LABEL,
+  EXPLAIN_BEFORE_CITING,
+  FREQ_LABEL,
+  MILITARY_TASK_EXAMPLE,
+  demoProfile,
   filterHypothetical,
-  type SkillCeiling,
-  type Strength,
+  searchJobs,
+  skillFromSvp,
+  standardSequence,
+  type CaseType,
+  type Exertion,
+  type Freq,
+  type Hypothetical,
+  type PastWork,
+  type RfcLimits,
+  type VocationalProfile,
+  openRfc,
 } from "@/lib/hypo-filter";
 
-const STRENGTHS: { id: Strength; label: string }[] = [
-  { id: "sedentary", label: "Sedentary" },
-  { id: "light", label: "Light" },
-  { id: "medium", label: "Medium" },
-  { id: "heavy", label: "Heavy" },
-];
+const STORAGE_KEY = "pathways-pro:hypo-filters-v1";
+const TEMPLATE_KEY = "pathways-pro:hypo-templates-v1";
 
-const SKILLS: { id: SkillCeiling; label: string }[] = [
-  { id: "unskilled", label: "Unskilled (job zone 1–2)" },
-  { id: "semiskilled", label: "Semiskilled (job zone 1–3)" },
-  { id: "skilled", label: "Skilled (any job zone on the demo list)" },
-];
+const EXERTIONS = Object.keys(EXERTION_LABEL) as Exertion[];
+const FREQS = Object.keys(FREQ_LABEL) as Freq[];
+
+type SavedSet = {
+  id: string;
+  savedAt: string;
+  profile: VocationalProfile;
+  hypotheticals: Hypothetical[];
+};
+
+function loadSaved(caseId: string): SavedSet[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const all = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "{}") as Record<string, SavedSet[]>;
+    return all[caseId] ?? [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSet(entry: SavedSet) {
+  const all = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "{}") as Record<string, SavedSet[]>;
+  const list = all[entry.profile.caseId] ?? [];
+  all[entry.profile.caseId] = [entry, ...list].slice(0, 12);
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+}
+
+function blankWork(): PastWork {
+  return {
+    id: `pw-${Math.random().toString(36).slice(2, 8)}`,
+    military: false,
+    branch: "",
+    title: "",
+    dot: "",
+    svp: 2,
+    skill: "unskilled",
+    exertionGenerally: "light",
+    exertionActually: "light",
+    tasks: "",
+    acquiredSkills: "",
+  };
+}
 
 export function HypoFilterGenerator() {
-  const [name, setName] = useState("Sedentary, unskilled");
-  const [strengthCeiling, setStrengthCeiling] = useState<Strength>("sedentary");
-  const [skillCeiling, setSkillCeiling] = useState<SkillCeiling>("unskilled");
-  const [sitStand, setSitStand] = useState(false);
-  const [offTaskPrecludes, setOffTaskPrecludes] = useState(false);
-  const [result, setResult] = useState<ReturnType<typeof filterHypothetical> | null>(
-    null,
-  );
+  const [profile, setProfile] = useState<VocationalProfile>(demoProfile);
+  const [rfc, setRfc] = useState<RfcLimits>(openRfc("light"));
+  const [hypotheticals, setHypotheticals] = useState<Hypothetical[]>([]);
+  const [saved, setSaved] = useState<SavedSet[]>([]);
+  const [jobQuery, setJobQuery] = useState("");
+  const [notice, setNotice] = useState("");
 
-  function run(event: React.FormEvent) {
-    event.preventDefault();
-    setResult(
-      filterHypothetical({
-        name,
-        strengthCeiling,
-        skillCeiling,
-        sitStand,
-        offTaskPrecludes,
-      }),
-    );
+  useEffect(() => {
+    setSaved(loadSaved(profile.caseId));
+  }, [profile.caseId]);
+
+  const client = useMemo(
+    () => Object.values(CLIENTS).find((item) => item.caseId === profile.caseId),
+    [profile.caseId],
+  );
+  const matches = searchJobs(jobQuery);
+  const results = hypotheticals.map((item) => filterHypothetical(profile, item));
+
+  function useDemoCase() {
+    const next = demoProfile();
+    setProfile(next);
+    setRfc(openRfc("light"));
+    setHypotheticals([]);
+    setNotice("Loaded the demo vocational profile for Avery Chen, VR-DEMO-0002.");
+  }
+
+  function generate() {
+    const sequence = standardSequence(profile, rfc);
+    const stored = readTemplate(profile.caseType);
+    setHypotheticals(stored ?? sequence);
+    setNotice(stored ? "Loaded the saved template for this case type." : "Generated a four-step sequence.");
+  }
+
+  function persist() {
+    if (!hypotheticals.length) return;
+    const entry: SavedSet = {
+      id: `hf-${Date.now()}`,
+      savedAt: new Date().toISOString(),
+      profile,
+      hypotheticals,
+    };
+    saveSet(entry);
+    const templates = JSON.parse(window.localStorage.getItem(TEMPLATE_KEY) || "{}");
+    templates[profile.caseType] = hypotheticals;
+    window.localStorage.setItem(TEMPLATE_KEY, JSON.stringify(templates));
+    setSaved(loadSaved(profile.caseId));
+    setNotice("Saved to this case and stored the wording as the template for this case type.");
+  }
+
+  function download() {
+    const lines = results.flatMap((result) => [
+      result.label,
+      result.wording,
+      result.reason,
+      ...result.pastWork.flatMap((work) => [work.title, work.generally, work.actually]),
+      ...result.otherWork.map(
+        (job) => `${job.title}  DOT ${job.dot}  SVP ${job.svp}  ${job.strength}  national ${job.national ?? "not in workbook"}`,
+      ),
+      "",
+    ]);
+    const blob = new Blob([lines.join("\n")], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${profile.caseId}-hypotheticals.txt`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   return (
-    <section id="hypo-filter" aria-label="Hypo Filter Generator" className="saas-card space-y-4">
-      <div>
-        <h2 className="text-2xl">Hypo Filter Generator</h2>
-        <p className="text-sm text-ink/65 mt-1 max-w-3xl">
-          Pose one hypothetical and see which occupations on the demo list
-          stay inside it. The filter changes only the limits you set. It does
-          not create a job number or a wage.
-        </p>
-      </div>
-      <form onSubmit={run} className="grid sm:grid-cols-2 gap-4">
-        <label className="block sm:col-span-2">
-          <span className="block text-[10px] uppercase tracking-wider text-ink/55 mb-1">
-            Hypothetical name
-          </span>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            className="w-full bg-white border border-ink/15 rounded-md px-3 py-2 text-sm"
-          />
-        </label>
-        <label className="block">
-          <span className="block text-[10px] uppercase tracking-wider text-ink/55 mb-1">
-            Strength ceiling
-          </span>
-          <select
-            value={strengthCeiling}
-            onChange={(e) => setStrengthCeiling(e.target.value as Strength)}
-            className="w-full bg-white border border-ink/15 rounded-md px-3 py-2 text-sm"
-          >
-            {STRENGTHS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="block text-[10px] uppercase tracking-wider text-ink/55 mb-1">
-            Skill ceiling
-          </span>
-          <select
-            value={skillCeiling}
-            onChange={(e) => setSkillCeiling(e.target.value as SkillCeiling)}
-            className="w-full bg-white border border-ink/15 rounded-md px-3 py-2 text-sm"
-          >
-            {SKILLS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={sitStand}
-            onChange={(e) => setSitStand(e.target.checked)}
-            className="accent-emerald-600"
-          />
-          Sit/stand option (sedentary or light only)
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={offTaskPrecludes}
-            onChange={(e) => setOffTaskPrecludes(e.target.checked)}
-            className="accent-emerald-600"
-          />
-          Off-task or absences above the demo competitive screen
-        </label>
-        <div>
-          <button
-            type="submit"
-            className="grad-tealblue text-white font-semibold px-4 py-2 rounded-md text-sm"
-          >
-            Generate filter
+    <section id="hypo-filter" aria-label="Hypo Filter Generator" className="space-y-4">
+      <div className="saas-card space-y-4">
+        <div className="flex items-baseline justify-between gap-3 flex-wrap">
+          <div>
+            <h2 className="text-2xl">Hypo Filter Generator</h2>
+            <p className="text-sm text-ink/65 mt-1 max-w-3xl">
+              Build the hypotheticals a judge or attorney would pose, then
+              filter this case workbook of DOT occupations against them.
+              National figures are 2024 workbook counts. This does not supply
+              a wage opinion.
+            </p>
+          </div>
+          <button type="button" className="text-sm text-emerald-700 hover:underline" onClick={useDemoCase}>
+            Load demo case VR-DEMO-0002
           </button>
         </div>
-      </form>
-      {result && (
-        <div className="space-y-3">
-          <p className="text-sm font-semibold">{result.name}</p>
-          <p className="text-sm text-ink/70">{result.note}</p>
-          <p className="text-sm">
-            {result.kept.length} remain on the demo list. {result.dropped.length}{" "}
-            drop out.
-          </p>
-          <div className="grid md:grid-cols-2 gap-3">
-            <OccList title="Remain" items={result.kept} />
-            <OccList title="Drop out" items={result.dropped} />
-          </div>
+        {notice ? <p className="text-sm text-emerald-800">{notice}</p> : null}
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <Field label="Case ID">
+            <input
+              value={profile.caseId}
+              onChange={(e) => setProfile({ ...profile, caseId: e.target.value.trim() })}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Client">
+            <input
+              value={client?.name ?? profile.clientName}
+              onChange={(e) => setProfile({ ...profile, clientName: e.target.value })}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Case type">
+            <select
+              value={profile.caseType}
+              onChange={(e) => setProfile({ ...profile, caseType: e.target.value as CaseType })}
+              className={inputClass}
+            >
+              {Object.entries(CASE_TYPE_LABEL).map(([id, label]) => (
+                <option key={id} value={id}>{label}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Age category">
+            <select
+              value={profile.ageCategory}
+              onChange={(e) => setProfile({ ...profile, ageCategory: e.target.value as VocationalProfile["ageCategory"] })}
+              className={inputClass}
+            >
+              {Object.entries(AGE_LABEL).map(([id, label]) => (
+                <option key={id} value={id}>{label}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Education">
+            <select
+              value={profile.education}
+              onChange={(e) => setProfile({ ...profile, education: e.target.value as VocationalProfile["education"] })}
+              className={inputClass}
+            >
+              {Object.entries(EDUCATION_LABEL).map(([id, label]) => (
+                <option key={id} value={id}>{label}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Transferable skills" wide>
+            <input
+              value={profile.transferableSkills}
+              onChange={(e) => setProfile({ ...profile, transferableSkills: e.target.value })}
+              className={inputClass}
+            />
+          </Field>
+        </div>
+
+        <PastWorkEditor
+          work={profile.pastWork}
+          query={jobQuery}
+          matches={matches}
+          onQuery={setJobQuery}
+          onChange={(pastWork) => setProfile({ ...profile, pastWork })}
+        />
+
+        <RfcEditor rfc={rfc} onChange={setRfc} />
+
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="grad-tealblue text-white font-semibold px-4 py-2 rounded-md text-sm" onClick={generate}>
+            Generate hypotheticals
+          </button>
+          <button type="button" className="border border-ink/20 px-4 py-2 rounded-md text-sm" onClick={persist} disabled={!hypotheticals.length}>
+            Save to case
+          </button>
+          <button type="button" className="border border-ink/20 px-4 py-2 rounded-md text-sm" onClick={download} disabled={!results.length}>
+            Export text
+          </button>
+          <button type="button" className="border border-ink/20 px-4 py-2 rounded-md text-sm" onClick={() => window.print()} disabled={!results.length}>
+            Print
+          </button>
+        </div>
+      </div>
+
+      {hypotheticals.map((item, index) => {
+        const result = results[index];
+        return (
+          <article key={item.id} className="saas-card space-y-3">
+            <h3 className="text-lg font-semibold">{item.label}</h3>
+            <textarea
+              value={item.wording}
+              rows={4}
+              onChange={(e) => {
+                const next = hypotheticals.slice();
+                next[index] = { ...item, wording: e.target.value };
+                setHypotheticals(next);
+              }}
+              className={`${inputClass} w-full`}
+            />
+            {result ? <ResultView result={result} /> : null}
+          </article>
+        );
+      })}
+
+      {saved.length > 0 && (
+        <div className="saas-card">
+          <h3 className="font-semibold">Saved on this case</h3>
+          <ul className="mt-2 space-y-1 text-sm">
+            {saved.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className="text-emerald-700 hover:underline"
+                  onClick={() => {
+                    setProfile(item.profile);
+                    setHypotheticals(item.hypotheticals);
+                  }}
+                >
+                  {new Date(item.savedAt).toLocaleString()} · {item.hypotheticals.length} hypotheticals
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </section>
   );
 }
 
-function OccList({
-  title,
-  items,
+function readTemplate(caseType: string): Hypothetical[] | null {
+  try {
+    const all = JSON.parse(window.localStorage.getItem(TEMPLATE_KEY) || "{}");
+    return Array.isArray(all[caseType]) ? all[caseType] : null;
+  } catch {
+    return null;
+  }
+}
+
+function PastWorkEditor({
+  work,
+  query,
+  matches,
+  onQuery,
+  onChange,
 }: {
-  title: string;
-  items: { socCode: string; title: string; strength: string; jobZone: number }[];
+  work: PastWork[];
+  query: string;
+  matches: ReturnType<typeof searchJobs>;
+  onQuery: (value: string) => void;
+  onChange: (work: PastWork[]) => void;
 }) {
+  function update(id: string, patch: Partial<PastWork>) {
+    onChange(work.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  }
   return (
-    <div>
-      <h3 className="text-sm font-semibold mb-1">{title}</h3>
-      {items.length === 0 ? (
-        <p className="text-sm text-ink/55 italic">None.</p>
-      ) : (
-        <ul role="list" className="space-y-1 text-sm">
-          {items.map((item) => (
-            <li key={item.socCode}>
-              {item.title}{" "}
-              <span className="text-ink/55">
-                ({item.socCode}, {item.strength}, zone {item.jobZone})
-              </span>
-            </li>
-          ))}
-        </ul>
+    <div className="space-y-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="font-semibold">Past relevant work</h3>
+        <div className="flex gap-2">
+          <button type="button" className="text-sm text-emerald-700" onClick={() => onChange([...work, blankWork()])}>
+            Add civilian job
+          </button>
+          <button
+            type="button"
+            className="text-sm text-emerald-700"
+            onClick={() =>
+              onChange([
+                ...work,
+                {
+                  ...blankWork(),
+                  military: true,
+                  branch: MILITARY_TASK_EXAMPLE.branch,
+                  title: MILITARY_TASK_EXAMPLE.title,
+                  skill: "semi-skilled",
+                  svp: 4,
+                  exertionGenerally: "heavy",
+                  exertionActually: "heavy",
+                  tasks: MILITARY_TASK_EXAMPLE.tasks,
+                  acquiredSkills: MILITARY_TASK_EXAMPLE.acquiredSkills,
+                },
+              ])
+            }
+          >
+            Add military example
+          </button>
+        </div>
+      </div>
+      <Field label="Find a DOT title in the workbook">
+        <input value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Cashier or 211.462-010" className={inputClass} />
+      </Field>
+      {matches.length > 0 && (
+        <p className="text-xs text-ink/60">
+          {matches.map((job) => `${job.title} (${job.dot})`).join(" · ")}
+        </p>
+      )}
+      {work.map((item) => (
+        <div key={item.id} className="border border-ink/10 rounded-md p-3 grid sm:grid-cols-2 gap-3 bg-white">
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input
+              type="checkbox"
+              checked={item.military}
+              onChange={(e) => update(item.id, { military: e.target.checked })}
+            />
+            Military past work (classify from tasks and skills, not the title alone)
+          </label>
+          {item.military && (
+            <Field label="Branch">
+              <input value={item.branch} onChange={(e) => update(item.id, { branch: e.target.value })} className={inputClass} />
+            </Field>
+          )}
+          <Field label="Title or MOS">
+            <input value={item.title} onChange={(e) => update(item.id, { title: e.target.value })} className={inputClass} />
+          </Field>
+          <Field label="DOT code">
+            <input value={item.dot} onChange={(e) => update(item.id, { dot: e.target.value.trim() })} className={inputClass} />
+          </Field>
+          <Field label="SVP">
+            <input
+              type="number"
+              min={1}
+              max={9}
+              value={item.svp}
+              onChange={(e) => {
+                const svp = Number(e.target.value) || 1;
+                update(item.id, { svp, skill: skillFromSvp(svp) });
+              }}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="As generally performed">
+            <ExertionSelect value={item.exertionGenerally} onChange={(exertionGenerally) => update(item.id, { exertionGenerally })} />
+          </Field>
+          <Field label="As actually performed">
+            <ExertionSelect value={item.exertionActually} onChange={(exertionActually) => update(item.id, { exertionActually })} />
+          </Field>
+          <Field label="Tasks" wide>
+            <textarea value={item.tasks} rows={2} onChange={(e) => update(item.id, { tasks: e.target.value })} className={inputClass} />
+          </Field>
+          <Field label="Acquired skills" wide>
+            <textarea value={item.acquiredSkills} rows={2} onChange={(e) => update(item.id, { acquiredSkills: e.target.value })} className={inputClass} />
+          </Field>
+          <p className="text-xs text-ink/55 sm:col-span-2">Skill level: {item.skill}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function RfcEditor({ rfc, onChange }: { rfc: RfcLimits; onChange: (rfc: RfcLimits) => void }) {
+  function set<K extends keyof RfcLimits>(key: K, value: RfcLimits[K]) {
+    onChange({ ...rfc, [key]: value });
+  }
+  return (
+    <div className="space-y-3">
+      <h3 className="font-semibold">Residual functional capacity</h3>
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <Field label="Exertional ceiling">
+          <ExertionSelect value={rfc.exertion} onChange={(exertion) => set("exertion", exertion)} />
+        </Field>
+        <FreqField label="Climb" value={rfc.climb} onChange={(climb) => set("climb", climb)} />
+        <FreqField label="Balance" value={rfc.balance} onChange={(balance) => set("balance", balance)} />
+        <FreqField label="Stoop" value={rfc.stoop} onChange={(stoop) => set("stoop", stoop)} />
+        <FreqField label="Kneel" value={rfc.kneel} onChange={(kneel) => set("kneel", kneel)} />
+        <FreqField label="Crouch" value={rfc.crouch} onChange={(crouch) => set("crouch", crouch)} />
+        <FreqField label="Crawl" value={rfc.crawl} onChange={(crawl) => set("crawl", crawl)} />
+        <FreqField label="Reach" value={rfc.reach} onChange={(reach) => set("reach", reach)} />
+        <FreqField label="Handle" value={rfc.handle} onChange={(handle) => set("handle", handle)} />
+        <FreqField label="Finger" value={rfc.finger} onChange={(finger) => set("finger", finger)} />
+        <FreqField label="Feel" value={rfc.feel} onChange={(feel) => set("feel", feel)} />
+        <Field label="Off task %">
+          <input type="number" min={0} max={100} value={rfc.offTaskPercent} onChange={(e) => set("offTaskPercent", Number(e.target.value) || 0)} className={inputClass} />
+        </Field>
+        <Field label="Absences per month">
+          <input type="number" min={0} max={31} value={rfc.absencesPerMonth} onChange={(e) => set("absencesPerMonth", Number(e.target.value) || 0)} className={inputClass} />
+        </Field>
+      </div>
+      <div className="flex flex-wrap gap-4 text-sm">
+        <Check label="Simple routine tasks" checked={rfc.simpleRoutine} onChange={(simpleRoutine) => set("simpleRoutine", simpleRoutine)} />
+        <Check label="No heights" checked={rfc.heights} onChange={(heights) => set("heights", heights)} />
+        <Check label="No moving machinery" checked={rfc.movingMachinery} onChange={(movingMachinery) => set("movingMachinery", movingMachinery)} />
+        <Check label="No loud noise" checked={rfc.noise} onChange={(noise) => set("noise", noise)} />
+        <Check label="No pulmonary irritants" checked={rfc.pulmonaryIrritants} onChange={(pulmonaryIrritants) => set("pulmonaryIrritants", pulmonaryIrritants)} />
+      </div>
+      <div className="grid sm:grid-cols-3 gap-3">
+        <ContactField label="Public contact" value={rfc.contactPublic} onChange={(contactPublic) => set("contactPublic", contactPublic)} />
+        <ContactField label="Coworker contact" value={rfc.contactCoworkers} onChange={(contactCoworkers) => set("contactCoworkers", contactCoworkers)} />
+        <ContactField label="Supervisor contact" value={rfc.contactSupervisors} onChange={(contactSupervisors) => set("contactSupervisors", contactSupervisors)} />
+        <Field label="Visual limits">
+          <input value={rfc.visual} onChange={(e) => set("visual", e.target.value)} className={inputClass} />
+        </Field>
+        <Field label="Communicative limits" wide>
+          <input value={rfc.communicative} onChange={(e) => set("communicative", e.target.value)} className={inputClass} />
+        </Field>
+      </div>
+      <p className="text-xs text-ink/55">
+        Contact, visual, communicative, and environmental limits are written
+        into the hypothetical. This workbook extract filters exertional,
+        postural, and manipulative demands. Off-task above 10% for unskilled
+        work, or above 5% for skilled work, and more than one absence a month,
+        preclude competitive work.
+      </p>
+    </div>
+  );
+}
+
+function ResultView({ result }: { result: ReturnType<typeof filterHypothetical> }) {
+  return (
+    <div className="space-y-2 text-sm">
+      <p className={result.precludedAll ? "text-amber-800" : "text-ink/80"}>{result.reason}</p>
+      <ul className="space-y-1">
+        {result.pastWork.map((work) => (
+          <li key={work.id}>
+            <strong>{work.title}.</strong> {work.generally} {work.actually}
+          </li>
+        ))}
+      </ul>
+      {result.otherWork.length > 0 && (
+        <>
+          <p>
+            Other work in the extract: {result.otherCount}. Shown: {result.otherWork.length}. Combined 2024 national count for the matches: {result.nationalTotal.toLocaleString("en-US")}.
+          </p>
+          <ul className="space-y-1">
+            {result.otherWork.map((job) => (
+              <li key={job.dot}>
+                {job.title} · DOT {job.dot} · SVP {job.svp} · {EXERTION_LABEL[job.strength]} ·{" "}
+                {job.national == null ? "national count not in workbook" : job.national.toLocaleString("en-US")}
+                {EXPLAIN_BEFORE_CITING.has(job.dot) ? " · explain how this work is performed today before citing it" : ""}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );
 }
+
+function ExertionSelect({ value, onChange }: { value: Exertion; onChange: (value: Exertion) => void }) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value as Exertion)} className={inputClass}>
+      {EXERTIONS.map((id) => (
+        <option key={id} value={id}>{EXERTION_LABEL[id]}</option>
+      ))}
+    </select>
+  );
+}
+
+function FreqField({ label, value, onChange }: { label: string; value: Freq; onChange: (value: Freq) => void }) {
+  return (
+    <Field label={label}>
+      <select value={value} onChange={(e) => onChange(e.target.value as Freq)} className={inputClass}>
+        {FREQS.map((id) => (
+          <option key={id} value={id}>{FREQ_LABEL[id]}</option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+function ContactField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: "none" | "occasional" | "frequent";
+  onChange: (value: "none" | "occasional" | "frequent") => void;
+}) {
+  return (
+    <Field label={label}>
+      <select value={value} onChange={(e) => onChange(e.target.value as "none" | "occasional" | "frequent")} className={inputClass}>
+        <option value="none">None</option>
+        <option value="occasional">Occasional</option>
+        <option value="frequent">Frequent</option>
+      </select>
+    </Field>
+  );
+}
+
+function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-2">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      {label}
+    </label>
+  );
+}
+
+function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <label className={wide ? "block sm:col-span-2" : "block"}>
+      <span className="block text-[10px] uppercase tracking-wider text-ink/55 mb-1">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+const inputClass = "w-full bg-white border border-ink/15 rounded-md px-3 py-2 text-sm";
