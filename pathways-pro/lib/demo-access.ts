@@ -106,12 +106,24 @@ export async function acceptDemoInvite(token: string, password: string) {
   const request = await prisma.demoRequest.findUnique({ where: { id: invite.requestId } });
   if (!request?.userId || request.status === "revoked") return { error: "This invite link is not valid." as const };
   if (request.expiresAt && request.expiresAt < new Date()) return { error: "This demo has expired." as const };
-  await prisma.user.update({
-    where: { id: request.userId },
-    data: { hashedPassword: await bcrypt.hash(password, 12) },
-  });
-  await prisma.demoInvite.update({ where: { id: invite.id }, data: { usedAt: new Date() } });
-  await prisma.demoRequest.update({ where: { id: request.id }, data: { status: "accepted" } });
+  const hashedPassword = await bcrypt.hash(password, 12);
+  const userId = request.userId;
+  try {
+    await prisma.$transaction(async (tx) => {
+      const claimed = await tx.demoInvite.updateMany({
+        where: { id: invite.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      if (claimed.count !== 1) throw new Error("invite-used");
+      await tx.user.update({ where: { id: userId }, data: { hashedPassword } });
+      await tx.demoRequest.update({ where: { id: request.id }, data: { status: "accepted" } });
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "invite-used") {
+      return { error: "This invite link is not valid." as const };
+    }
+    throw error;
+  }
   return { ok: true as const, email: request.email };
 }
 

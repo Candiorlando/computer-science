@@ -35,6 +35,7 @@ const PUBLIC_PREFIXES = [
   "/request-demo",
   "/signin",
   "/login",
+  "/invite",
   "/claim-account",
   "/services",
   "/partners",

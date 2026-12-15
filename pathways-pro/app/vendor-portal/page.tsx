@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { loadSession, clearSession } from "@/lib/session";
+import { loadSession, endSession } from "@/lib/session";
 import type { VendorUser } from "@/lib/users";
 import {
   authorizationsByVendor,
@@ -81,8 +81,8 @@ export default function VendorPortalPage() {
 
   if (!user || !data) return null;
 
-  function signOut() {
-    clearSession();
+  async function signOut() {
+    await endSession();
     router.push("/business");
   }
 
