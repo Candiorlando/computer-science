@@ -17,7 +17,16 @@ test("demo case past work is the cashier and a light hypothetical can still do i
   assert.equal(result.precludedAll, false);
   assert.match(result.pastWork[0]!.generally, /Able to perform as generally performed/);
   assert.ok(result.otherCount > 0);
-  assert.ok(result.otherWork.every((job) => job.strength === "sedentary" || job.strength === "light"));
+  assert.deepEqual(
+    result.byExertion.map((row) => row.exertion),
+    ["sedentary", "light", "medium", "heavy", "very-heavy"],
+  );
+  assert.deepEqual(result.bySvp.map((row) => row.svp), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.ok(result.byExertion.find((row) => row.exertion === "sedentary")!.tally.withinCount > 0);
+  assert.ok(result.byExertion.find((row) => row.exertion === "light")!.tally.withinCount > 0);
+  assert.equal(result.byExertion.find((row) => row.exertion === "heavy")!.tally.withinCount, 0);
+  assert.ok(result.byExertion.find((row) => row.exertion === "heavy")!.tally.count > 0);
+  assert.equal(result.otherWork.length, result.byExertion.reduce((sum, row) => sum + row.tally.count, 0));
 });
 
 test("the last standard hypothetical precludes all work", () => {

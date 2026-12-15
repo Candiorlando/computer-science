@@ -110,6 +110,15 @@ export type PastWorkFinding = {
   actually: string;
 };
 
+export type LevelTally = {
+  count: number;
+  national: number;
+  withinCount: number;
+  withinNational: number;
+};
+
+export type ClassifiedJob = JobRow & { withinHypothetical: boolean };
+
 export type FilterResult = {
   id: string;
   label: string;
@@ -117,10 +126,25 @@ export type FilterResult = {
   precludedAll: boolean;
   reason: string;
   pastWork: PastWorkFinding[];
-  otherWork: JobRow[];
+  otherWork: ClassifiedJob[];
   otherCount: number;
   nationalTotal: number;
+  byExertion: { exertion: Exertion; tally: LevelTally }[];
+  bySkill: { skill: SkillLevel; tally: LevelTally }[];
+  bySvp: { svp: number; tally: LevelTally }[];
 };
+
+export const EXERTION_ORDER: Exertion[] = [
+  "sedentary",
+  "light",
+  "medium",
+  "heavy",
+  "very-heavy",
+];
+
+export const SKILL_ORDER: SkillLevel[] = ["unskilled", "semi-skilled", "skilled"];
+
+export const SVP_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
 const EXERT_RANK: Record<Exertion, number> = {
   sedentary: 1,
@@ -241,13 +265,36 @@ function demandExceeds(required: Freq | undefined, allowed: Freq): boolean {
   return FREQ_RANK[required] > FREQ_RANK[allowed];
 }
 
-export function jobFits(job: JobRow, limits: RfcLimits): boolean {
-  if (EXERT_RANK[job.strength] > EXERT_RANK[limits.exertion]) return false;
-  if ((limits.simpleRoutine || limits.offTaskPercent > 5) && job.svp > 2) return false;
+function passesPhysical(job: JobRow, limits: RfcLimits): boolean {
   for (const key of PHYSICAL) {
     if (demandExceeds(job[key], limits[key])) return false;
   }
   return true;
+}
+
+/** True when this occupation is inside the hypothetical's exertion and skill ceiling. */
+export function withinHypothetical(job: JobRow, limits: RfcLimits): boolean {
+  if (EXERT_RANK[job.strength] > EXERT_RANK[limits.exertion]) return false;
+  if ((limits.simpleRoutine || limits.offTaskPercent > 5) && job.svp > 2) return false;
+  return passesPhysical(job, limits);
+}
+
+export function jobFits(job: JobRow, limits: RfcLimits): boolean {
+  return withinHypothetical(job, limits);
+}
+
+function emptyTally(): LevelTally {
+  return { count: 0, national: 0, withinCount: 0, withinNational: 0 };
+}
+
+function addJob(tally: LevelTally, job: ClassifiedJob) {
+  const national = job.national ?? 0;
+  tally.count += 1;
+  tally.national += national;
+  if (job.withinHypothetical) {
+    tally.withinCount += 1;
+    tally.withinNational += national;
+  }
 }
 
 function freqPhrase(label: string, freq: Freq): string | null {
@@ -401,41 +448,51 @@ export function filterHypothetical(
 ): FilterResult {
   const precluded = precludesAllWork(hypothetical.limits);
   const pastWork = profile.pastWork.map((work) => pastFinding(work, hypothetical.limits, precluded));
-  if (precluded) {
-    return {
-      id: hypothetical.id,
-      label: hypothetical.label,
-      wording: hypothetical.wording,
-      precludedAll: true,
-      reason: precluded,
-      pastWork,
-      otherWork: [],
-      otherCount: 0,
-      nationalTotal: 0,
-    };
-  }
   const pastDots = new Set(profile.pastWork.map((work) => work.dot).filter(Boolean));
-  const matches = jobs
-    .filter((job) => !pastDots.has(job.dot) && jobFits(job, hypothetical.limits))
+  const otherWork: ClassifiedJob[] = jobs
+    .filter((job) => !pastDots.has(job.dot) && (precluded || passesPhysical(job, hypothetical.limits)))
+    .map((job) => ({
+      ...job,
+      withinHypothetical: !precluded && withinHypothetical(job, hypothetical.limits),
+    }))
     .sort((a, b) => {
-      const aFlag = EXPLAIN_BEFORE_CITING.has(a.dot) ? 1 : 0;
-      const bFlag = EXPLAIN_BEFORE_CITING.has(b.dot) ? 1 : 0;
-      if (aFlag !== bFlag) return aFlag - bFlag;
+      const exert = EXERT_RANK[a.strength] - EXERT_RANK[b.strength];
+      if (exert !== 0) return exert;
+      if (a.svp !== b.svp) return a.svp - b.svp;
       return (b.national ?? 0) - (a.national ?? 0);
     });
-  const nationalTotal = matches.reduce((sum, job) => sum + (job.national ?? 0), 0);
+  const byExertion = EXERTION_ORDER.map((exertion) => {
+    const tally = emptyTally();
+    for (const job of otherWork) if (job.strength === exertion) addJob(tally, job);
+    return { exertion, tally };
+  });
+  const bySkill = SKILL_ORDER.map((skill) => {
+    const tally = emptyTally();
+    for (const job of otherWork) if (skillFromSvp(job.svp) === skill) addJob(tally, job);
+    return { skill, tally };
+  });
+  const bySvp = SVP_LEVELS.map((svp) => {
+    const tally = emptyTally();
+    for (const job of otherWork) if (job.svp === svp) addJob(tally, job);
+    return { svp, tally };
+  });
+  const within = otherWork.filter((job) => job.withinHypothetical);
+  const nationalTotal = within.reduce((sum, job) => sum + (job.national ?? 0), 0);
   return {
     id: hypothetical.id,
     label: hypothetical.label,
     wording: hypothetical.wording,
-    precludedAll: false,
-    reason: matches.length
-      ? `${matches.length} occupations in this workbook extract remain. National figures are 2024 workbook counts, not a new survey.`
-      : "No occupation in this workbook extract remains.",
+    precludedAll: Boolean(precluded),
+    reason: precluded
+      ? precluded
+      : `${within.length} occupations fall inside this hypothetical, across ${byExertion.filter((row) => row.tally.withinCount > 0).length} exertional levels and ${bySvp.filter((row) => row.tally.withinCount > 0).length} SVP levels. The tables below still list every level. National figures are 2024 workbook counts, not a new survey.`,
     pastWork,
-    otherWork: matches.slice(0, 8),
-    otherCount: matches.length,
+    otherWork,
+    otherCount: within.length,
     nationalTotal,
+    byExertion,
+    bySkill,
+    bySvp,
   };
 }
 

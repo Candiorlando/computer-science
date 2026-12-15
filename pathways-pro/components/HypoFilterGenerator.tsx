@@ -7,14 +7,18 @@ import {
   CASE_TYPE_LABEL,
   EDUCATION_LABEL,
   EXERTION_LABEL,
+  EXERTION_ORDER,
   EXPLAIN_BEFORE_CITING,
   FREQ_LABEL,
+  SKILL_ORDER,
+  SVP_LEVELS,
   MILITARY_TASK_EXAMPLE,
   demoProfile,
   filterHypothetical,
   searchJobs,
   skillFromSvp,
   standardSequence,
+  type SkillLevel,
   type CaseType,
   type Exertion,
   type Freq,
@@ -127,8 +131,21 @@ export function HypoFilterGenerator() {
       result.wording,
       result.reason,
       ...result.pastWork.flatMap((work) => [work.title, work.generally, work.actually]),
+      ...result.byExertion.map(
+        (row) =>
+          `${EXERTION_LABEL[row.exertion]}: ${row.tally.withinCount} inside (${row.tally.withinNational.toLocaleString("en-US")}), ${row.tally.count} in extract`,
+      ),
+      ...result.bySkill.map(
+        (row) =>
+          `${row.skill}: ${row.tally.withinCount} inside (${row.tally.withinNational.toLocaleString("en-US")})`,
+      ),
+      ...result.bySvp.map(
+        (row) =>
+          `SVP ${row.svp}: ${row.tally.withinCount} inside (${row.tally.withinNational.toLocaleString("en-US")})`,
+      ),
       ...result.otherWork.map(
-        (job) => `${job.title}  DOT ${job.dot}  SVP ${job.svp}  ${job.strength}  national ${job.national ?? "not in workbook"}`,
+        (job) =>
+          `${job.withinHypothetical ? "inside" : "outside"}  ${job.title}  DOT ${job.dot}  SVP ${job.svp}  ${job.strength}  national ${job.national ?? "not in workbook"}`,
       ),
       "",
     ]);
@@ -465,8 +482,18 @@ function RfcEditor({ rfc, onChange }: { rfc: RfcLimits; onChange: (rfc: RfcLimit
 }
 
 function ResultView({ result }: { result: ReturnType<typeof filterHypothetical> }) {
+  const [exertion, setExertion] = useState<"all" | Exertion>("all");
+  const [skill, setSkill] = useState<"all" | SkillLevel>("all");
+  const [svp, setSvp] = useState<"all" | number>("all");
+  const shown = result.otherWork.filter((job) => {
+    if (exertion !== "all" && job.strength !== exertion) return false;
+    if (skill !== "all" && skillFromSvp(job.svp) !== skill) return false;
+    if (svp !== "all" && job.svp !== svp) return false;
+    return true;
+  });
+  const shownNational = shown.reduce((sum, job) => sum + (job.national ?? 0), 0);
   return (
-    <div className="space-y-2 text-sm">
+    <div className="space-y-3 text-sm">
       <p className={result.precludedAll ? "text-amber-800" : "text-ink/80"}>{result.reason}</p>
       <ul className="space-y-1">
         {result.pastWork.map((work) => (
@@ -475,23 +502,119 @@ function ResultView({ result }: { result: ReturnType<typeof filterHypothetical> 
           </li>
         ))}
       </ul>
-      {result.otherWork.length > 0 && (
-        <>
-          <p>
-            Other work in the extract: {result.otherCount}. Shown: {result.otherWork.length}. Combined 2024 national count for the matches: {result.nationalTotal.toLocaleString("en-US")}.
-          </p>
-          <ul className="space-y-1">
-            {result.otherWork.map((job) => (
-              <li key={job.dot}>
-                {job.title} · DOT {job.dot} · SVP {job.svp} · {EXERTION_LABEL[job.strength]} ·{" "}
-                {job.national == null ? "national count not in workbook" : job.national.toLocaleString("en-US")}
-                {EXPLAIN_BEFORE_CITING.has(job.dot) ? " · explain how this work is performed today before citing it" : ""}
-              </li>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs border-collapse">
+          <caption className="text-left font-semibold text-sm mb-1">Every exertional level</caption>
+          <thead>
+            <tr className="border-b border-ink/15">
+              <th className="py-1 pr-3">Level</th>
+              <th className="py-1 pr-3">Inside hypothetical</th>
+              <th className="py-1 pr-3">National, inside</th>
+              <th className="py-1 pr-3">In workbook extract</th>
+              <th className="py-1">National, extract</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.byExertion.map((row) => (
+              <tr key={row.exertion} className="border-b border-ink/5">
+                <td className="py-1 pr-3 capitalize">{EXERTION_LABEL[row.exertion]}</td>
+                <td className="py-1 pr-3">{row.tally.withinCount}</td>
+                <td className="py-1 pr-3">{row.tally.withinNational.toLocaleString("en-US")}</td>
+                <td className="py-1 pr-3">{row.tally.count}</td>
+                <td className="py-1">{row.tally.national.toLocaleString("en-US")}</td>
+              </tr>
             ))}
-          </ul>
-        </>
-      )}
+          </tbody>
+        </table>
+      </div>
+      <div className="grid md:grid-cols-2 gap-3">
+        <LevelTable
+          caption="Skill level"
+          rows={result.bySkill.map((row) => ({ key: row.skill, label: row.skill, tally: row.tally }))}
+        />
+        <LevelTable
+          caption="SVP 1–9"
+          rows={result.bySvp.map((row) => ({ key: String(row.svp), label: `SVP ${row.svp}`, tally: row.tally }))}
+        />
+      </div>
+      <div className="flex flex-wrap gap-2 items-end">
+        <Field label="Group or filter by exertion">
+          <select value={exertion} onChange={(e) => setExertion(e.target.value as "all" | Exertion)} className={inputClass}>
+            <option value="all">All exertional levels</option>
+            {EXERTION_ORDER.map((id) => (
+              <option key={id} value={id}>{EXERTION_LABEL[id]}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Skill">
+          <select value={skill} onChange={(e) => setSkill(e.target.value as "all" | SkillLevel)} className={inputClass}>
+            <option value="all">All skill levels</option>
+            {SKILL_ORDER.map((id) => (
+              <option key={id} value={id}>{id}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="SVP">
+          <select
+            value={String(svp)}
+            onChange={(e) => setSvp(e.target.value === "all" ? "all" : Number(e.target.value))}
+            className={inputClass}
+          >
+            <option value="all">All SVP levels</option>
+            {SVP_LEVELS.map((level) => (
+              <option key={level} value={level}>SVP {level}</option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <p>
+        Showing {shown.length} occupations
+        {exertion === "all" && skill === "all" && svp === "all" ? " across every level" : ""}.
+        {" "}2024 national count for this view: {shownNational.toLocaleString("en-US")}.
+        {" "}Inside this hypothetical: {result.otherCount}, national {result.nationalTotal.toLocaleString("en-US")}.
+      </p>
+      <ul className="space-y-1 max-h-80 overflow-auto">
+        {shown.map((job) => (
+          <li key={job.dot}>
+            <span className={job.withinHypothetical ? "text-emerald-800" : "text-ink/45"}>
+              {job.withinHypothetical ? "Inside" : "Outside"} · {job.title} · DOT {job.dot} · SVP {job.svp} ({skillFromSvp(job.svp)}) · {EXERTION_LABEL[job.strength]} ·{" "}
+              {job.national == null ? "national count not in workbook" : job.national.toLocaleString("en-US")}
+              {EXPLAIN_BEFORE_CITING.has(job.dot) ? " · explain how this work is performed today before citing it" : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
+  );
+}
+
+function LevelTable({
+  caption,
+  rows,
+}: {
+  caption: string;
+  rows: { key: string; label: string; tally: { withinCount: number; withinNational: number; count: number } }[];
+}) {
+  return (
+    <table className="w-full text-left text-xs border-collapse">
+      <caption className="text-left font-semibold text-sm mb-1">{caption}</caption>
+      <thead>
+        <tr className="border-b border-ink/15">
+          <th className="py-1 pr-3">Level</th>
+          <th className="py-1 pr-3">Inside</th>
+          <th className="py-1">National, inside</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.key} className="border-b border-ink/5">
+            <td className="py-1 pr-3">{row.label}</td>
+            <td className="py-1 pr-3">{row.tally.withinCount}</td>
+            <td className="py-1">{row.tally.withinNational.toLocaleString("en-US")}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
