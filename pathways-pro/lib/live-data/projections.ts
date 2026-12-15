@@ -3,7 +3,11 @@ import { socSeriesCode } from "../labor-market";
 import type { FetchLike } from "./bls";
 import { makeSource, type Cited, type SourceRecord } from "./source";
 
-const TABLE_URL = "https://www.bls.gov/emp/tables/occupational-projections-and-characteristics.htm";
+const OOH_URL = "https://www.bls.gov/ooh/";
+const OOH_PAGES: Record<string, string> = {
+  "41-2011": "https://www.bls.gov/ooh/sales/cashiers.htm",
+};
+const EMP_URL = "https://www.bls.gov/emp/tables/occupational-projections-and-characteristics.htm";
 
 export type ProjectionRow = {
   soc: string;
@@ -95,14 +99,14 @@ export async function loadProjections(input: {
     const period = row?.baseYear && row.projYear ? `${row.baseYear}–${row.projYear}` : null;
     const source = makeSource({
       agency: "U.S. Bureau of Labor Statistics",
-      dataset: "Employment Projections",
-      detail: `National occupational projections, ${soc}`,
+      dataset: "Occupational Outlook Handbook",
+      detail: `Job outlook for ${soc}. The figures are the national BLS Employment Projections, ${EMP_URL}`,
       referencePeriod: period,
-      url: TABLE_URL,
+      url: OOH_PAGES[soc] ?? OOH_URL,
       retrievedAt: live ? retrievedAt : null,
       origin,
       cached: false,
-      group: `projections|${soc}|${period ?? "none"}`,
+      group: `ooh|${soc}|${period ?? "none"}`,
     });
     const cite = (value: number | null): Cited<number> => ({ value: row ? value : null, source });
     bySoc[soc] = {

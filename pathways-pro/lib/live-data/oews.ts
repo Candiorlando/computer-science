@@ -52,6 +52,7 @@ export async function loadOews(input: {
   const plans = oewsPlans(input.socs, input.stateFips, input.cbsa, registered);
   const year = new Date(input.now).getUTCFullYear();
   const messages: string[] = [];
+  messages.push("OEWS annual figures use the May reference month.");
   if (!registered) {
     messages.push("BLS_API_KEY is not set. The keyless API is limited to employment and the median annual wage.");
   }
@@ -108,12 +109,12 @@ function citeMeasure(
   if (live) {
     value = live.value;
     origin = "live";
-    period = `${live.year} annual`;
+    period = `May ${live.year}`;
     when = retrievedAt;
   } else if (saved) {
     value = saved.value;
     origin = "fallback";
-    period = `${saved.year} annual`;
+    period = `May ${saved.year}`;
     when = null;
   }
   const source = makeSource({

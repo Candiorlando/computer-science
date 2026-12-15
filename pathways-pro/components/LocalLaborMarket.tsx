@@ -90,7 +90,7 @@ export function LocalLaborMarket({
       onReport?.(payload);
       const employment = payload.national?.bySoc?.[socs[0] ?? ""]?.employment;
       setStatus(employment
-        ? `OEWS national employment is ${employment.source.origin}${payload.cached ? ", from cache" : ""}. O*NET is ${payload.onet?.source.origin ?? "not available"}.`
+        ? `OEWS national employment is ${employment.source.origin}${payload.cached ? ", from cache" : ""}.`
         : "Government sources returned. Some figures are not available.");
     } catch {
       setStatus("Live sources could not be completed. Workbook national DOT counts are unchanged.");
@@ -112,7 +112,7 @@ export function LocalLaborMarket({
     <section id="local-labor-summary" className="saas-card space-y-3">
       <h3 className="text-lg font-semibold">Local labor market</h3>
       <p className="text-sm text-ink/65">
-        The Dictionary of Occupational Titles (1991) is static. National DOT counts in the filter are the 2024 workbook. BLS OEWS, the Occupational Requirements Survey, and employment projections are requested live and labeled with source, period, and retrieval time. A blank cell is not available. Nothing here is estimated.
+        The Dictionary of Occupational Titles (1991) and the Selected Characteristics of Occupations (1993) are static. BLS does not publish a job count for each DOT code. The DOT-level figure is a derived estimate from the existing workbook method. Live numbers are SOC-level OEWS employment and wages. O*NET exertion, aptitude, and temperament are not used.
       </p>
       <div className="no-print grid sm:grid-cols-3 lg:grid-cols-6 gap-2">
         <Field label="Street" value={place.street} onChange={(street) => onLocation({ ...place, street })} />
@@ -152,8 +152,8 @@ export function LocalLaborMarket({
           <h4 className="font-semibold">{result.label}: national economy</h4>
           <p>
             {result.otherCount.toLocaleString("en-US")} occupations and {result.nationalTotal.toLocaleString("en-US")} jobs inside this hypothetical.
-            Workbook national DOT counts, 2024, static.{" "}
-            <a className="underline" href={report?.workbook.url ?? "https://www.dol.gov/agencies/oalj/topics/libraries/LIBDOT"}>Dictionary of Occupational Titles</a>.
+            Derived DOT-level estimate from the existing workbook method, not a BLS-published DOT count.{" "}
+            <a className="underline" href={report?.dot.url ?? "https://www.dol.gov/agencies/oalj/PUBLIC/DOT/REFERENCES/DOTPARTS"}>Official DOT</a>.
             State and metro OEWS figures are not added to this total.
           </p>
           <Group title="1. Past relevant work" jobs={result.pastWork.map((work) => ({ dot: work.dot, title: work.title, national: work.national }))} report={report} view={view} sortBy={sortBy} />
@@ -171,32 +171,31 @@ export function LocalLaborMarket({
 }
 
 function SourcePanels({ report, primary }: { report: LiveReport; primary?: string }) {
-  const projection = primary ? report.projections[primary.replace(/(\d{2})-(\d{4}).*/, "$1-$2").slice(0, 7)] ?? report.projections[primary.slice(0, 7)] : undefined;
-  const projectionEntry = projection ?? Object.values(report.projections)[0];
+  const outlookKey = primary ? primary.replace(/(\d{2})-(\d{4}).*/, "$1-$2").slice(0, 7) : "";
+  const projectionEntry = report.outlook[outlookKey] ?? Object.values(report.outlook)[0];
+  const showsStrength = report.ors.some((entry) => entry.item.group === "Strength");
   return (
     <div className="space-y-3 text-sm">
       {report.notes.map((note) => <p key={note}>{note}</p>)}
-      {report.onet ? (
-        <div>
-          <h4 className="font-semibold">O*NET {report.onet.title ?? report.onet.soc}</h4>
-          <p>
-            {report.onet.release ?? "Release not stated by the service"}. {originLabel(report.onet.source)}. Retrieved {formatRetrieved(report.onet.source.retrievedAt)}.{" "}
-            <a className="underline" href={report.onet.source.url}>O*NET OnLine</a>
-          </p>
-          {report.onet.description ? <p>{report.onet.description}</p> : null}
-          {report.onet.tasks.length ? <ul className="list-disc pl-5">{report.onet.tasks.map((task) => <li key={task}>{task}</li>)}</ul> : null}
-          {report.onet.skills.length ? (
-            <p>Skills: {report.onet.skills.map((skill) => skill.importance == null ? skill.name : `${skill.name} (${skill.importance})`).join("; ")}</p>
-          ) : null}
-        </div>
-      ) : null}
+      <p>
+        CES baseline, total nonfarm, thousands of jobs: {report.ces.value == null ? "not available" : report.ces.value.toLocaleString("en-US")}. {originLabel(report.ces.source)}.{" "}
+        <a className="underline" href={report.ces.source.url}>Current Employment Statistics</a>. No occupational detail.
+      </p>
+      <p>
+        County Business Patterns, state, all industries: {report.cbp.value == null ? "not available" : report.cbp.value.toLocaleString("en-US")}. {originLabel(report.cbp.source)}.{" "}
+        <a className="underline" href={report.cbp.source.url}>Census CBP</a>. Not an occupation count.
+      </p>
       {report.ors.length ? (
         <div>
           <h4 className="font-semibold">Occupational Requirements Survey</h4>
+          {showsStrength ? (
+            <p>ORS “light” means lifting up to 25 pounds. SSA light work is lifting no more than 20 pounds.</p>
+          ) : null}
           <ul>
             {report.ors.map((entry) => (
               <li key={entry.item.id}>
-                {entry.item.group}: {entry.item.label} — {entry.cited.value == null ? "not available" : `${entry.cited.value}%`}{" "}
+                {entry.item.group}: {entry.item.label} — {entry.cited.value == null ? "not available" : `${entry.cited.value}%`}
+                {entry.item.group === "Strength" ? " ORS light is up to 25 lb; SSA light is 20 lb." : ""}{" "}
                 <a className="underline" href={entry.cited.source.url}>{entry.cited.source.referencePeriod ?? "series"}</a>
                 {" "}({originLabel(entry.cited.source)}, retrieved {formatRetrieved(entry.cited.source.retrievedAt)})
               </li>
@@ -206,8 +205,8 @@ function SourcePanels({ report, primary }: { report: LiveReport; primary?: strin
       ) : null}
       {projectionEntry ? (
         <p>
-          Employment projections {projectionEntry.base.source.referencePeriod ?? ""}: base {count(projectionEntry.base.value)}, projected {count(projectionEntry.projected.value)}, change {projectionEntry.percentChange.value == null ? "not available" : `${projectionEntry.percentChange.value}%`}, annual openings {count(projectionEntry.openings.value)}.{" "}
-          <a className="underline" href={projectionEntry.base.source.url}>BLS Employment Projections</a>. {originLabel(projectionEntry.base.source)}. Retrieved {formatRetrieved(projectionEntry.base.source.retrievedAt)}.
+          Occupational Outlook Handbook {projectionEntry.base.source.referencePeriod ?? ""}: base employment {count(projectionEntry.base.value)}, projected {count(projectionEntry.projected.value)}, change {projectionEntry.percentChange.value == null ? "not available" : `${projectionEntry.percentChange.value}%`}, annual openings {count(projectionEntry.openings.value)}.{" "}
+          <a className="underline" href={projectionEntry.base.source.url}>OOH profile</a>. {originLabel(projectionEntry.base.source)}. Retrieved {formatRetrieved(projectionEntry.base.source.retrievedAt)}.
         </p>
       ) : null}
     </div>
@@ -275,7 +274,7 @@ function Group({
             <thead>
               <tr className="border-b border-ink/15">
                 <th className="py-1 pr-3">Occupation</th>
-                <th className="py-1 pr-3">National DOT jobs, 2024 workbook, static</th>
+                <th className="py-1 pr-3">Derived DOT-level estimate</th>
                 {areas.map(([id, label]) => <th key={id} className="py-1 pr-3">{label}</th>)}
               </tr>
             </thead>
@@ -287,11 +286,11 @@ function Group({
                   <tr key={`${title}-${job.dot}-${job.title}`} className="border-b border-ink/5 align-top">
                     <td className="py-1 pr-3">
                       {job.title}{job.dot ? ` · DOT ${job.dot}` : ""}
-                      {soc ? <div className="text-ink/55">SOC {soc.soc}. OEWS is broader than this DOT.{links.length > 1 ? ` Also ${links.slice(1).map((item) => item.soc).join(", ")}.` : ""}</div> : <div className="text-ink/55">No public O*NET-SOC crosswalk.</div>}
+                      {soc ? <div className="text-ink/55">2018 SOC {soc.soc}. OEWS counts this whole group, not this DOT code.{links.length > 1 ? ` Also ${links.slice(1).map((item) => item.soc).join(", ")}.` : ""}</div> : <div className="text-ink/55">No 2018 SOC crosswalk for this DOT code.</div>}
                     </td>
                     <td className="py-1 pr-3">
                       {job.national == null ? "not available" : job.national.toLocaleString("en-US")}
-                      <div className="text-ink/55">1991 DOT, static. <a className="underline" href={report?.dot.url ?? "https://www.dol.gov/agencies/oalj/topics/libraries/LIBDOT"}>DOL DOT library</a></div>
+                      <div className="text-ink/55">Derived from the workbook method. Inputs: live SOC OEWS, the 2018 SOC crosswalk, and this stored allocation. <a className="underline" href={report?.derivedDot.url ?? "https://www.bls.gov/oes/"}>OEWS</a></div>
                     </td>
                     {areas.map(([id, label, area]) => (
                       <td key={id} className="py-1 pr-3"><AreaCell label={label} area={area} soc={soc?.soc ?? ""} /></td>

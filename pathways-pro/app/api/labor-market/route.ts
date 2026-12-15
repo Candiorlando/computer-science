@@ -39,9 +39,7 @@ export async function POST(req: Request) {
       now: Date.now(),
       env: {
         BLS_API_KEY: process.env.BLS_API_KEY,
-        ONET_API_KEY: process.env.ONET_API_KEY,
-        ONET_USERNAME: process.env.ONET_USERNAME,
-        ONET_PASSWORD: process.env.ONET_PASSWORD,
+        CENSUS_API_KEY: process.env.CENSUS_API_KEY,
       },
     },
   );

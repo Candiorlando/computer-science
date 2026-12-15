@@ -156,9 +156,9 @@ export function HypoFilterGenerator() {
       result.label,
       result.wording,
       result.reason,
-      `National economy: ${result.otherCount} occupations inside this hypothetical, ${result.nationalTotal.toLocaleString("en-US")} jobs. Source: 2024 workbook national DOT estimates. ${report?.workbook.url ?? "https://www.dol.gov/agencies/oalj/topics/libraries/LIBDOT"}`,
+      `National economy: ${result.otherCount} occupations inside this hypothetical, ${result.nationalTotal.toLocaleString("en-US")} derived DOT-level jobs. Not a BLS-published DOT count. Inputs: live SOC OEWS, 2018 SOC crosswalk, workbook allocation. ${report?.dot.url ?? "https://www.dol.gov/agencies/oalj/PUBLIC/DOT/REFERENCES/DOTPARTS"}`,
       ...result.pastWork.flatMap((work) => [
-        `Past work ${work.title}${work.dot ? ` DOT ${work.dot}` : ""}: ${work.national == null ? "national count not in workbook" : `${work.national.toLocaleString("en-US")} national jobs, 2024 workbook`}`,
+        `Past work ${work.title}${work.dot ? ` DOT ${work.dot}` : ""}: ${work.national == null ? "derived DOT estimate not available" : `${work.national.toLocaleString("en-US")} derived DOT-level jobs`}`,
         work.generally,
         work.actually,
       ]),
@@ -178,7 +178,7 @@ export function HypoFilterGenerator() {
         .sort((a, b) => (b.national ?? 0) - (a.national ?? 0))
         .map(
           (job) =>
-            `${job.withinHypothetical ? "inside" : "outside"}  ${job.title}  DOT ${job.dot}  SVP ${job.svp}  ${job.strength}  national ${job.national ?? "not in workbook"} (2024 workbook, static DOT 1991)`,
+            `${job.withinHypothetical ? "inside" : "outside"}  ${job.title}  DOT ${job.dot}  SVP ${job.svp}  ${job.strength}  derived DOT-level ${job.national ?? "not available"} (not a BLS DOT count; DOT 1991 static; SCO 1993 static)`,
         ),
       "",
     ]),
@@ -208,10 +208,10 @@ export function HypoFilterGenerator() {
             <p className="text-sm text-ink/65 mt-1 max-w-3xl">
               Build the hypotheticals a judge or attorney would pose, then
               filter this case workbook of DOT occupations against them.
-              National job numbers in the filter are the 2024 workbook DOT estimates.
-              The Dictionary of Occupational Titles (1991) is static. BLS OEWS,
-              ORS, O*NET, and employment projections are loaded live beside them,
-              each with its government source.
+              DOT-level job numbers are derived estimates. BLS publishes OEWS by SOC,
+              not by DOT code. The DOT (1991) and SCO (1993) are static. Live
+              figures are OEWS, ORS, the Occupational Outlook Handbook, CES,
+              and County Business Patterns.
             </p>
           </div>
           <button type="button" className="text-sm text-emerald-700 hover:underline" onClick={useDemoCase}>
@@ -564,18 +564,18 @@ function ResultView({ result, profile }: { result: ReturnType<typeof filterHypot
         <p className="font-semibold">National economy</p>
         <p>
           Significant numbers in the national economy: {result.otherCount.toLocaleString("en-US")} occupations and {result.nationalTotal.toLocaleString("en-US")} jobs inside this hypothetical.
-          Source: 2024 workbook national DOT estimates. This total is other work the person can do. It is not a state or metro count, and past work is not added to it.
+          Derived DOT-level estimate from the existing workbook method. This total is other work the person can do. It is not a BLS-published DOT count, and it is not a state or metro count. Past work is not added to it.
         </p>
         <ul>
           {result.pastWork.map((work) => (
             <li key={work.id}>
-              Past work {work.title}{work.dot ? `, DOT ${work.dot}` : ""}: {work.national == null ? "national count not in the workbook" : `${work.national.toLocaleString("en-US")} national jobs, 2024 workbook`}. {work.generally} {work.actually}
+              Past work {work.title}{work.dot ? `, DOT ${work.dot}` : ""}: {work.national == null ? "derived DOT estimate not available" : `${work.national.toLocaleString("en-US")} derived DOT-level jobs`}. {work.generally} {work.actually}
             </li>
           ))}
           <li>
             Transferable skills: {transfer.jobs.length === 0
               ? transfer.note
-              : `${transfer.jobs.length} occupations, ${transferNational.toLocaleString("en-US")} national jobs, 2024 workbook. ${transfer.note}`}
+              : `${transfer.jobs.length} occupations, ${transferNational.toLocaleString("en-US")} derived DOT-level jobs. ${transfer.note}`}
           </li>
         </ul>
       </div>
@@ -653,7 +653,7 @@ function ResultView({ result, profile }: { result: ReturnType<typeof filterHypot
       <p>
         Showing {ordered.length} occupations
         {exertion === "all" && skill === "all" && svp === "all" ? " across every level" : ""}, sorted by {sortBy === "national" ? "national job count" : "title"}.
-        {" "}Inside this view: {shownInside.length}, {shownNational.toLocaleString("en-US")} national jobs (2024 workbook).
+        {" "}Inside this view: {shownInside.length}, {shownNational.toLocaleString("en-US")} derived DOT-level jobs.
         {" "}Full hypothetical: {result.otherCount} occupations, {result.nationalTotal.toLocaleString("en-US")} national jobs.
       </p>
       <ul className="space-y-1 max-h-80 overflow-auto print:max-h-none print:overflow-visible">
@@ -661,7 +661,7 @@ function ResultView({ result, profile }: { result: ReturnType<typeof filterHypot
           <li key={job.dot}>
             <span className={job.withinHypothetical ? "text-emerald-800" : "text-ink/45"}>
               {job.withinHypothetical ? "Inside" : "Outside"} · {job.title} · DOT {job.dot} · SVP {job.svp} ({skillFromSvp(job.svp)}) · {EXERTION_LABEL[job.strength]} ·{" "}
-              {job.national == null ? "national count not in workbook" : `${job.national.toLocaleString("en-US")} national jobs, 2024 workbook`}
+              {job.national == null ? "derived DOT estimate not available" : `${job.national.toLocaleString("en-US")} derived DOT-level jobs`}
               {EXPLAIN_BEFORE_CITING.has(job.dot) ? " · explain how this work is performed today before citing it" : ""}
             </span>
           </li>

@@ -90,7 +90,7 @@ export async function loadOrs(input: {
       agency: "U.S. Bureau of Labor Statistics",
       dataset: "Occupational Requirements Survey",
       detail: `${occupation.title} (${input.soc}), ${item.label}`,
-      referencePeriod: useLive && live ? `${live.year} annual` : useSaved && saved ? `${saved.year} annual` : null,
+      referencePeriod: useLive && live ? `preliminary ${live.year}` : useSaved && saved ? `preliminary ${saved.year}` : null,
       url: blsSeriesUrl(seriesId),
       retrievedAt: useLive ? retrievedAt : null,
       origin: useLive ? "live" : useSaved ? "fallback" : "unavailable",

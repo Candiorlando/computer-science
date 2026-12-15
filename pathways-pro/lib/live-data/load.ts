@@ -5,24 +5,25 @@
 import { stateName } from "../labor-market-areas";
 import { withCache } from "./cache";
 import type { FetchLike } from "./bls";
+import { loadCbp } from "./cbp";
+import { loadCes } from "./ces";
 import { loadOews, type OewsArea, type SnapshotRow } from "./oews";
-import { loadOnet, onetAuth, type OnetAuth, type OnetOccupation } from "./onet";
 import { loadOrs, type OrsItem } from "./ors";
 import { loadProjections, type ProjectionRow } from "./projections";
 import { bibliography, staticFilterSources, type Cited, type SourceRecord } from "./source";
 
 export type LiveReport = {
   notes: string[];
-  access: { bls: "registered" | "keyless"; onet: OnetAuth["mode"] };
+  access: { bls: "registered" | "keyless"; census: "registered" | "missing" };
   dot: SourceRecord;
-  workbook: SourceRecord;
-  method: SourceRecord;
+  derivedDot: SourceRecord;
   national: OewsArea | null;
   state: OewsArea | null;
   metropolitan: OewsArea | null;
-  onet: OnetOccupation | null;
   ors: { item: OrsItem; cited: Cited<number> }[];
-  projections: Record<string, { base: Cited<number>; projected: Cited<number>; percentChange: Cited<number>; openings: Cited<number> }>;
+  outlook: Record<string, { base: Cited<number>; projected: Cited<number>; percentChange: Cited<number>; openings: Cited<number> }>;
+  ces: Cited<number>;
+  cbp: Cited<number>;
   references: SourceRecord[];
   retrievedAt: string;
   cached: boolean;
@@ -42,12 +43,11 @@ export async function loadHypoSources(
   deps: {
     fetchImpl: FetchLike;
     now: number;
-    env: { BLS_API_KEY?: string; ONET_API_KEY?: string; ONET_USERNAME?: string; ONET_PASSWORD?: string };
+    env: { BLS_API_KEY?: string; CENSUS_API_KEY?: string };
     oewsRows?: SnapshotRow[];
     projectionRows?: ProjectionRow[];
   },
 ): Promise<LiveReport> {
-  const auth = onetAuth(deps.env);
   const registered = Boolean(deps.env.BLS_API_KEY);
   const socs = (registered ? query.socs : query.socs.slice(0, 3)).filter(Boolean);
   const key = JSON.stringify({
@@ -57,14 +57,17 @@ export async function loadHypoSources(
     cbsa: query.cbsa,
     areaName: query.areaName,
     bls: registered,
-    onet: auth.mode,
+    census: Boolean(deps.env.CENSUS_API_KEY),
   });
-  const hit = await withCache(key, query.refresh, deps.now, () => buildReport({ ...query, socs }, deps, auth, registered));
+  const hit = await withCache(key, query.refresh, deps.now, () => buildReport({ ...query, socs }, deps, registered));
   return {
     ...hit.value,
     cached: hit.cached,
     retrievedAt: hit.retrievedAt,
-    references: hit.value.references.map((source) => ({ ...source, cached: hit.cached && source.origin !== "static" ? true : source.cached })),
+    references: hit.value.references.map((source) => ({
+      ...source,
+      cached: hit.cached && source.origin !== "static" && source.origin !== "derived" ? true : source.cached,
+    })),
   };
 }
 
@@ -73,15 +76,14 @@ async function buildReport(
   deps: {
     fetchImpl: FetchLike;
     now: number;
-    env: { BLS_API_KEY?: string };
+    env: { BLS_API_KEY?: string; CENSUS_API_KEY?: string };
     oewsRows?: SnapshotRow[];
     projectionRows?: ProjectionRow[];
   },
-  auth: OnetAuth,
   registered: boolean,
 ): Promise<LiveReport> {
   const state = stateName(query.stateFips);
-  const [oews, ors, projections, onet] = await Promise.all([
+  const [oews, ors, outlook, ces, cbp] = await Promise.all([
     loadOews({
       socs: query.socs,
       stateFips: query.stateFips,
@@ -106,11 +108,12 @@ async function buildReport(
       now: deps.now,
       rows: deps.projectionRows,
     }),
-    loadOnet({
-      soc: query.socs[0] ?? null,
-      dots: query.dots,
+    loadCes({ fetchImpl: deps.fetchImpl, apiKey: deps.env.BLS_API_KEY, now: deps.now }),
+    loadCbp({
+      stateFips: query.stateFips,
+      stateName: state,
       fetchImpl: deps.fetchImpl,
-      auth,
+      apiKey: deps.env.CENSUS_API_KEY,
       now: deps.now,
     }),
   ]);
@@ -119,21 +122,25 @@ async function buildReport(
     ...fixed,
     ...oews.sources,
     ...ors.sources,
-    ...projections.sources,
-    ...onet.sources,
+    ...outlook.sources,
+    ...ces.sources,
+    ...cbp.sources,
   ]);
+  if (!oews.messages.some((note) => note.includes("Puerto Rico"))) {
+    oews.messages.push("National OEWS is the BLS United States series. Puerto Rico is published separately and is not added.");
+  }
   return {
-    notes: [...oews.messages, ...ors.messages, ...projections.messages, ...onet.messages],
-    access: { bls: registered ? "registered" : "keyless", onet: auth.mode },
+    notes: [...oews.messages, ...ors.messages, ...outlook.messages, ...ces.messages, ...cbp.messages],
+    access: { bls: registered ? "registered" : "keyless", census: deps.env.CENSUS_API_KEY ? "registered" : "missing" },
     dot: fixed[0]!,
-    workbook: fixed[1]!,
-    method: fixed[2]!,
+    derivedDot: fixed.find((source) => source.origin === "derived")!,
     national: oews.areas.national,
     state: oews.areas.state,
     metropolitan: oews.areas.metropolitan,
-    onet: onet.occupation,
     ors: ors.items,
-    projections: projections.bySoc,
+    outlook: outlook.bySoc,
+    ces: ces.employment,
+    cbp: cbp.employment,
     references,
     retrievedAt: new Date(deps.now).toISOString(),
     cached: false,
