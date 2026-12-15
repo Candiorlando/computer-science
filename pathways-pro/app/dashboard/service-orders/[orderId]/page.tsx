@@ -30,6 +30,7 @@ import {
   formatPrice,
   getService,
 } from "@/lib/service-catalog";
+import { isForensicServiceId } from "@/lib/forensic-workspace";
 import { toolsForService } from "@/lib/assessment-tools";
 import { CaseAssessmentsPanel } from "@/components/CaseAssessmentsPanel";
 import {
@@ -221,6 +222,11 @@ export default function ServiceOrderDetail() {
             </span>
           )}
         </p>
+        {isForensicServiceId(order.serviceId) && order.subjectCaseId ? (
+          <Link href={`/case/${order.subjectCaseId}/forensic/${order.id}`} className="text-sm text-emerald-700 hover:underline">
+            Open the litigation workspace
+          </Link>
+        ) : null}
       </header>
 
       <DueAndUrgency order={order} dueDays={dueDays} />

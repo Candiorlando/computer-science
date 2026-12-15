@@ -26,6 +26,7 @@ import {
   type CatalogService,
   type ServiceCategory,
 } from "@/lib/service-catalog";
+import { addBusinessDays, FORENSIC_BUSINESS_DAYS, isForensicServiceId } from "@/lib/forensic-workspace";
 
 export default function AssignServicePage() {
   const router = useRouter();
@@ -59,6 +60,12 @@ export default function AssignServicePage() {
     if (s.role !== "counselor") return router.replace("/portal");
     setUser(s);
   }, [router]);
+
+  useEffect(() => {
+    if (!selected || !isForensicServiceId(selected.id)) return;
+    const days = FORENSIC_BUSINESS_DAYS[selected.id];
+    if (days) setDueDate(addBusinessDays(new Date(), days));
+  }, [selected]);
 
   const client = useMemo(
     () => findClientByCaseId(caseId),
@@ -121,7 +128,7 @@ export default function AssignServicePage() {
       decisionedByEmail: user.email,
     });
     approveRequest(id, user.email);
-    router.push(`/dashboard/service-orders/${id}`);
+    router.push(isForensicServiceId(selected.id) ? `/case/${client.caseId}/forensic/${id}` : `/dashboard/service-orders/${id}`);
   }
 
   const availableCategories = Array.from(

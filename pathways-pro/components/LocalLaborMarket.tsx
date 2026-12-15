@@ -9,6 +9,7 @@ import {
 } from "@/lib/labor-market";
 import type { LiveReport } from "@/lib/live-data/load";
 import { formatReference, formatRetrieved, originLabel, type Cited } from "@/lib/live-data/source";
+import { ONET_LITIGATION_NOTE } from "@/lib/forensic-workspace";
 import { type FilterResult, type JobRow, type VocationalProfile } from "@/lib/hypo-filter";
 
 type GeoView = "all" | "national" | "state" | "metropolitan";
@@ -115,7 +116,7 @@ export function LocalLaborMarket({
     <section id="local-labor-summary" className="saas-card space-y-3">
       <h3 className="text-lg font-semibold">Local labor market</h3>
       <p className="text-sm text-ink/65">
-        The Dictionary of Occupational Titles (1991) and the Selected Characteristics of Occupations (1993) are static. BLS does not publish a job count for each DOT code. The DOT-level figure is a derived estimate from the existing workbook method. Live numbers are SOC-level OEWS employment and wages. O*NET exertion, aptitude, and temperament are not used.
+        The Dictionary of Occupational Titles (1991) and the Selected Characteristics of Occupations (1993) are static. BLS does not publish a job count for each DOT code. The DOT-level figure is a derived estimate from the existing workbook method. Live numbers are SOC-level OEWS employment and wages. {ONET_LITIGATION_NOTE}
       </p>
       <div className="no-print grid sm:grid-cols-3 lg:grid-cols-6 gap-2">
         <Field label="Street" value={place.street} onChange={(street) => onLocation({ ...place, street })} />

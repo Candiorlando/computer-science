@@ -237,10 +237,10 @@ export const SERVICE_CATALOG: CatalogService[] = [
   // ── 3. WORKFORCE DATA, EVALUATION & FORENSIC ──────────────────────
   {
     id: "labor-market-analysis",
-    title: "Labor market survey / labor market analysis",
+    title: "Labor Market Assessment (Litigation)",
     category: "forensic",
     description:
-      "Identifies viable occupations, wage expectations, and hiring trends.",
+      "Establishes whether jobs within the evaluee's residual capacity actually exist in the relevant labor market — pairs with the TSA for placeability opinions.",
     defaultPriceCents: F(100_000),
     priceUnit: "flat",
     availableTo: ["business", "partner", "vendor", "client"],
@@ -251,10 +251,10 @@ export const SERVICE_CATALOG: CatalogService[] = [
   },
   {
     id: "transferable-skills-analysis",
-    title: "Transferable skills analysis",
+    title: "Transferable Skills Analysis (Litigation)",
     category: "forensic",
     description:
-      "Maps existing skills to new job opportunities.",
+      "Maps pre-injury work history to residual-capacity-compatible occupations — the bridge between medical restrictions and the labor market.",
     defaultPriceCents: F(75_000),
     priceUnit: "flat",
     availableTo: ["business", "partner", "vendor", "client"],
@@ -268,7 +268,7 @@ export const SERVICE_CATALOG: CatalogService[] = [
     title: "Forensic Vocational Evaluation",
     category: "forensic",
     description:
-      "Expert analysis for legal cases, disability claims, and litigation.",
+      "Foundation evaluation for personal injury, workers' compensation, and wrongful-death matters — establishes pre- and post-injury vocational capacity.",
     defaultPriceCents: F(250_000),
     priceUnit: "flat",
     availableTo: ["business", "partner", "vendor", "client"],
@@ -279,10 +279,10 @@ export const SERVICE_CATALOG: CatalogService[] = [
   },
   {
     id: "earning-capacity-assessment",
-    title: "Earning capacity / loss of earning capacity evaluation",
+    title: "Wage-Earning Capacity / Loss of Earning Capacity",
     category: "forensic",
     description:
-      "Determines employability and wage potential.",
+      "Quantifies the difference between pre-injury earning capacity and residual capacity — the core damages number in PI, WC, and marital dissolution matters.",
     defaultPriceCents: F(180_000),
     priceUnit: "flat",
     availableTo: ["business", "partner", "vendor", "client"],
@@ -1009,7 +1009,7 @@ export const SERVICE_CATALOG: CatalogService[] = [
     title: "Expert Testimony & Deposition Support",
     category: "forensic",
     description:
-      "Vocational expert testimony at deposition or trial — FRCP 26 disclosures, testimony list maintenance, and Daubert/Frye-hardened opinion defense.",
+      "Live vocational-expert testimony at deposition or trial, with disclosure hygiene and opinion defense preparation.",
     defaultPriceCents: F(42_500),
     priceUnit: "hourly",
     availableTo: ["business", "partner", "vendor", "client"],
@@ -1020,15 +1020,15 @@ export const SERVICE_CATALOG: CatalogService[] = [
   },
   {
     id: "forensic-file-review-rebuttal",
-    title: "Rebuttal report / review of opposing expert report",
+    title: "VE File Review & Rebuttal Report",
     category: "forensic",
     description:
-      "Critical review of an opposing vocational expert's report — methodology audit, data-source verification, and a written rebuttal opinion.",
+      "Methodology audit of an opposing vocational expert's report and a written rebuttal opinion with its own defensible basis.",
     defaultPriceCents: F(295_000),
     priceUnit: "flat",
     availableTo: ["business", "partner", "vendor", "client"],
     visibleToClient: true,
-    turnaround: "10-14 business days",
+    turnaround: "10–14 business days",
     aiTemplate:
       "Draft a rebuttal report: opposing expert's opinions inventoried, methodology audit against Daubert factors (tested, peer-reviewed, error rate, general acceptance), data-source verification (were cited wages/openings reproducible?), unsupported leaps identified with record citations, and the rebuttal opinion with its own defensible basis.",
   },
