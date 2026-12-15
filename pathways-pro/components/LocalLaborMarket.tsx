@@ -7,7 +7,7 @@ import {
   socsForDot,
   transferableOccupations,
 } from "@/lib/labor-market";
-import { lookupJob, type FilterResult, type JobRow, type VocationalProfile } from "@/lib/hypo-filter";
+import { type FilterResult, type JobRow, type VocationalProfile } from "@/lib/hypo-filter";
 
 type Slice = {
   employment: number | null;
@@ -31,9 +31,13 @@ type Lookup = {
   referenceYear: string | null;
   period: string | null;
   notes: string[];
+  national: AreaBlock | null;
   state: AreaBlock | null;
   metropolitan: AreaBlock | null;
 };
+
+type GeoView = "all" | "national" | "state" | "metropolitan";
+type ListedJob = { dot: string; title: string; national: number | null };
 
 const money = (value: number | null) =>
   value == null ? "Not published" : value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -52,6 +56,8 @@ export function LocalLaborMarket({
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<GeoView>("all");
+  const [sortBy, setSortBy] = useState<"national" | "title">("national");
   const place = profile.location;
   const transfer = useMemo(() => transferableOccupations(profile.pastWork), [profile.pastWork]);
   const canDo = useMemo(() => {
@@ -132,30 +138,56 @@ export function LocalLaborMarket({
           Print local summary
         </button>
       </div>
-      <p className="text-xs text-ink/55">One lookup covers up to 12 SOC groups, past work first, then transferable skills, then work inside the hypotheticals.</p>
+      <p className="text-xs text-ink/55">Workbook national DOT counts are shown for every occupation. One BLS lookup covers up to 12 SOC groups: past work, then transferable skills, then the largest national counts inside the hypotheticals.</p>
+      <div className="flex flex-wrap gap-2 items-center text-sm">
+        <span className="text-ink/60">View</span>
+        {(["all", "national", "state", "metropolitan"] as GeoView[]).map((id) => (
+          <button key={id} type="button" className={`px-3 py-1 rounded-md border ${view === id ? "bg-ink text-white border-ink" : "border-ink/15"}`} onClick={() => setView(id)}>
+            {id === "all" ? "National, state, and metro" : id === "national" ? "National" : id === "state" ? "State" : "Local metro"}
+          </button>
+        ))}
+        <label className="ml-2">
+          Sort{" "}
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value as "national" | "title")} className="border border-ink/15 rounded-md px-2 py-1">
+            <option value="national">National job count</option>
+            <option value="title">Title</option>
+          </select>
+        </label>
+      </div>
       {status ? <p className="text-sm">{status}</p> : null}
-      {lookup && (
-        <div className="space-y-4 text-sm">
+      {lookup ? (
+        <p className="text-sm">
+          BLS source: {lookup.source}. Reference year: {lookup.period ?? "not returned"}.
+          National area: {lookup.national?.areaName ?? "United States"}.
+          State: {lookup.state?.areaName}. Metropolitan area: {lookup.metropolitan?.areaName ?? "not resolved"}.
+        </p>
+      ) : (
+        <p className="text-sm text-ink/60">BLS national, state, and metro cells stay blank until you look up the market. Workbook national DOT counts are already filled in.</p>
+      )}
+      {lookup?.notes.map((note) => <p key={note} className="text-sm">{note}</p>)}
+      {results.map((result) => (
+        <article key={result.id} className="space-y-3 text-sm border-t border-ink/10 pt-3">
+          <h4 className="font-semibold">{result.label}: national economy</h4>
           <p>
-            Source: {lookup.source}. Reference year: {lookup.period ?? "not returned"}.
-            State: {lookup.state?.areaName}. Metropolitan area: {lookup.metropolitan?.areaName ?? "not resolved"}.
+            {result.otherCount.toLocaleString("en-US")} occupations and {result.nationalTotal.toLocaleString("en-US")} jobs inside this hypothetical.
+            Source: 2024 workbook national DOT estimates. This is the national-economy total for testimony. State and metro figures are not added to it.
           </p>
-          {lookup.notes.map((note) => <p key={note}>{note}</p>)}
-          <Group title="1. Past relevant work" jobs={profile.pastWork.map((work) => ({ dot: work.dot, title: work.title, svp: work.svp, strength: work.exertionGenerally, national: lookupJob(work.dot)?.national ?? null }))} lookup={lookup} />
-          <Group title="2. Work inside the hypotheticals" jobs={canDo} lookup={lookup} />
+          <Group title="1. Past relevant work" jobs={result.pastWork.map((work) => ({ dot: work.dot, title: work.title, national: work.national }))} lookup={lookup} view={view} sortBy={sortBy} />
+          <Group title="2. Work the client can do under this hypothetical" jobs={result.otherWork.filter((job) => job.withinHypothetical)} lookup={lookup} view={view} sortBy={sortBy} />
           <div>
             <h4 className="font-semibold">3. Transferable-skills occupations</h4>
             <p className="text-ink/70">{transfer.note}</p>
-            <Group title="" jobs={transfer.jobs} lookup={lookup} />
+            <Group title="" jobs={transfer.jobs} lookup={lookup} view={view} sortBy={sortBy} />
           </div>
-        </div>
-      )}
+        </article>
+      ))}
     </section>
   );
 }
 
 function uniqueSocs(pastDots: string[], transfer: JobRow[], canDo: JobRow[]): string[] {
-  const ordered = [...pastDots, ...transfer.map((job) => job.dot), ...canDo.map((job) => job.dot)];
+  const ranked = [...canDo].sort((a, b) => (b.national ?? 0) - (a.national ?? 0));
+  const ordered = [...pastDots, ...transfer.map((job) => job.dot), ...ranked.map((job) => job.dot)];
   const socs: string[] = [];
   for (const dot of ordered) {
     const soc = primarySoc(dot)?.soc;
@@ -170,50 +202,74 @@ function Group({
   title,
   jobs,
   lookup,
+  view,
+  sortBy,
 }: {
   title: string;
-  jobs: { dot: string; title: string; svp?: number; strength?: string; national: number | null }[];
-  lookup: Lookup;
+  jobs: ListedJob[];
+  lookup: Lookup | null;
+  view: GeoView;
+  sortBy: "national" | "title";
 }) {
   if (!title && jobs.length === 0) return null;
+  const ordered = [...jobs].sort((a, b) =>
+    sortBy === "title" ? a.title.localeCompare(b.title) : (b.national ?? -1) - (a.national ?? -1),
+  );
+  const areas = (
+    [
+      ["national", "National", lookup?.national ?? null],
+      ["state", "State", lookup?.state ?? null],
+      ["metropolitan", "Metro", lookup?.metropolitan ?? null],
+    ] as const
+  ).filter(([id]) => view === "all" || view === id);
   return (
     <div>
       {title ? <h4 className="font-semibold">{title}</h4> : null}
-      {jobs.length === 0 ? <p className="text-ink/55">None.</p> : (
-        <ul className="space-y-2 mt-1">
-          {jobs.slice(0, 12).map((job) => {
-            const links = job.dot ? socsForDot(job.dot) : [];
-            const soc = links[0];
-            return (
-              <li key={`${title}-${job.dot}-${job.title}`}>
-                <div>{job.title}{job.dot ? ` · DOT ${job.dot}` : ""}{job.national != null ? ` · 2024 workbook national DOT count ${job.national.toLocaleString("en-US")}` : ""}</div>
-                {soc ? (
-                  <div className="text-xs text-ink/70">
-                    SOC {soc.soc} {soc.title}. This DOT maps to that broader SOC group, so local counts are SOC estimates, not DOT counts.
-                    {links.length > 1 ? ` Also mapped to ${links.slice(1).map((item) => item.soc).join(", ")}.` : ""}
-                    <AreaLine label="State" area={lookup.state} soc={soc.soc} />
-                    <AreaLine label="Metro" area={lookup.metropolitan} soc={soc.soc} />
-                  </div>
-                ) : (
-                  <div className="text-xs text-ink/55">No public O*NET-SOC crosswalk for this DOT. Local OEWS was not requested.</div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+      {ordered.length === 0 ? <p className="text-ink/55">None.</p> : (
+        <div className="overflow-x-auto max-h-80 mt-1">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-ink/15">
+                <th className="py-1 pr-3">Occupation</th>
+                <th className="py-1 pr-3">National DOT jobs, 2024 workbook</th>
+                {areas.map(([id, label]) => <th key={id} className="py-1 pr-3">{label} OEWS</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {ordered.map((job) => {
+                const links = job.dot ? socsForDot(job.dot) : [];
+                const soc = links[0];
+                return (
+                  <tr key={`${title}-${job.dot}-${job.title}`} className="border-b border-ink/5 align-top">
+                    <td className="py-1 pr-3">
+                      {job.title}{job.dot ? ` · DOT ${job.dot}` : ""}
+                      {soc ? <div className="text-ink/55">SOC {soc.soc}. Broader than this DOT, so OEWS counts are estimates.{links.length > 1 ? ` Also ${links.slice(1).map((item) => item.soc).join(", ")}.` : ""}</div> : <div className="text-ink/55">No public O*NET-SOC crosswalk.</div>}
+                    </td>
+                    <td className="py-1 pr-3">{job.national == null ? "Not in workbook" : job.national.toLocaleString("en-US")}</td>
+                    {areas.map(([id, label, area]) => (
+                      <td key={id} className="py-1 pr-3"><AreaCell label={label} area={area} soc={soc?.soc ?? ""} lookedUp={Boolean(lookup)} /></td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
 }
 
-function AreaLine({ label, area, soc }: { label: string; area: AreaBlock | null; soc: string }) {
-  if (!area) return <div>{label}: not resolved.</div>;
+function AreaCell({ label, area, soc, lookedUp }: { label: string; area: AreaBlock | null; soc: string; lookedUp: boolean }) {
+  if (!lookedUp) return <span>Not looked up</span>;
+  if (!area) return <span>{label}: not resolved.</span>;
+  if (!soc) return <span>Not requested</span>;
   const slice = area.bySoc[soc];
-  if (!slice) return <div>{label} ({area.areaName}): not in this lookup.</div>;
+  if (!slice) return <span>{area.areaName}: not in this lookup.</span>;
   return (
-    <div>
-      {label} {area.areaName}, {area.referenceYear ?? "year not returned"}: employment {count(slice.employment)}; annual wages 10th {money(slice.p10)}, 25th {money(slice.p25)}, median {money(slice.median)}, 75th {money(slice.p75)}, 90th {money(slice.p90)}.
-    </div>
+    <span>
+      {area.areaName}, {area.referenceYear ?? "year not returned"}: employment {count(slice.employment)}; annual wages 10th {money(slice.p10)}, 25th {money(slice.p25)}, median {money(slice.median)}, 75th {money(slice.p75)}, 90th {money(slice.p90)}.
+    </span>
   );
 }
 

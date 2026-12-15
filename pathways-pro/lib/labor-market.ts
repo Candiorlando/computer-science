@@ -15,8 +15,10 @@ export type WageSlice = {
   p90: number | null;
 };
 
+export type GeoKind = "national" | "state" | "metropolitan";
+
 export type AreaWages = {
-  areaType: "state" | "metropolitan";
+  areaType: GeoKind;
   areaCode: string;
   areaName: string;
   referenceYear: string | null;
@@ -69,6 +71,10 @@ export function oewsSeriesId(
   return `OEU${areaType}${area7}000000${soc6}${datatype}`;
 }
 
+export function nationalArea7(): string {
+  return "0000000";
+}
+
 export function stateArea7(stateFips: string): string {
   return stateFips.padStart(2, "0").slice(0, 2) + "00000";
 }
@@ -108,14 +114,15 @@ export function transferableOccupations(past: PastWork[]): { note: string; jobs:
   };
 }
 
-export type SeriesPlan = { seriesId: string; soc: string; measure: keyof typeof DATATYPE; area: "state" | "metropolitan" };
+export type SeriesPlan = { seriesId: string; soc: string; measure: keyof typeof DATATYPE; area: GeoKind };
 
 export function planSeries(socs: string[], stateFips: string, cbsa: string | null): SeriesPlan[] {
   const plans: SeriesPlan[] = [];
   for (const soc of socs) {
     const soc6 = socSeriesCode(soc);
     if (!soc6) continue;
-    const areas: { kind: "state" | "metropolitan"; type: "S" | "M"; code: string }[] = [
+    const areas: { kind: GeoKind; type: "N" | "S" | "M"; code: string }[] = [
+      { kind: "national", type: "N", code: nationalArea7() },
       { kind: "state", type: "S", code: stateArea7(stateFips) },
     ];
     if (cbsa) areas.push({ kind: "metropolitan", type: "M", code: metroArea7(cbsa) });

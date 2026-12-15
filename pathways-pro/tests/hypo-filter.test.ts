@@ -27,6 +27,13 @@ test("demo case past work is the cashier and a light hypothetical can still do i
   assert.equal(result.byExertion.find((row) => row.exertion === "heavy")!.tally.withinCount, 0);
   assert.ok(result.byExertion.find((row) => row.exertion === "heavy")!.tally.count > 0);
   assert.equal(result.otherWork.length, result.byExertion.reduce((sum, row) => sum + row.tally.count, 0));
+  assert.ok(result.nationalTotal > 0);
+  assert.equal(
+    result.nationalTotal,
+    result.otherWork.filter((job) => job.withinHypothetical).reduce((sum, job) => sum + (job.national ?? 0), 0),
+  );
+  assert.equal(result.pastWork[0]?.dot, "211.462-010");
+  assert.equal(result.pastWork[0]?.national, 458555);
 });
 
 test("the last standard hypothetical precludes all work", () => {

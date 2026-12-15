@@ -70,18 +70,20 @@ export async function POST(req: Request) {
   }
 
   const areas = {
+    national: buildArea("national", "0000000", "United States", plans, observations),
     state: buildArea("state", stateFips, stateName(stateFips), plans, observations),
     metropolitan: cbsa
       ? buildArea("metropolitan", cbsa, resolved.areaName || `CBSA ${cbsa}`, plans, observations)
       : null,
   };
-  const year = areas.state.referenceYear ?? areas.metropolitan?.referenceYear ?? null;
+  const year = areas.national.referenceYear ?? areas.state.referenceYear ?? areas.metropolitan?.referenceYear ?? null;
   return NextResponse.json({
     source: "BLS Occupational Employment and Wage Statistics, public API, all industries",
     referenceYear: year,
     period: year ? `${year} annual` : null,
     notes,
     place: { cbsa, areaName: resolved.areaName, county: resolved.county ?? "" },
+    national: areas.national,
     state: areas.state,
     metropolitan: areas.metropolitan,
   });
@@ -120,7 +122,7 @@ async function resolveArea(input: z.infer<typeof Body>) {
 }
 
 function buildArea(
-  kind: "state" | "metropolitan",
+  kind: "national" | "state" | "metropolitan",
   code: string,
   name: string,
   plans: ReturnType<typeof planSeries>,

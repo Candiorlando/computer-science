@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CLIENTS } from "@/lib/users";
 import { LocalLaborMarket } from "@/components/LocalLaborMarket";
+import { transferableOccupations } from "@/lib/labor-market";
 import {
   AGE_LABEL,
   CASE_TYPE_LABEL,
@@ -131,7 +132,12 @@ export function HypoFilterGenerator() {
       result.label,
       result.wording,
       result.reason,
-      ...result.pastWork.flatMap((work) => [work.title, work.generally, work.actually]),
+      `National economy: ${result.otherCount} occupations inside this hypothetical, ${result.nationalTotal.toLocaleString("en-US")} jobs. Source: 2024 workbook national DOT estimates.`,
+      ...result.pastWork.flatMap((work) => [
+        `Past work ${work.title}${work.dot ? ` DOT ${work.dot}` : ""}: ${work.national == null ? "national count not in workbook" : `${work.national.toLocaleString("en-US")} national jobs, 2024 workbook`}`,
+        work.generally,
+        work.actually,
+      ]),
       ...result.byExertion.map(
         (row) =>
           `${EXERTION_LABEL[row.exertion]}: ${row.tally.withinCount} inside (${row.tally.withinNational.toLocaleString("en-US")}), ${row.tally.count} in extract`,
@@ -144,10 +150,12 @@ export function HypoFilterGenerator() {
         (row) =>
           `SVP ${row.svp}: ${row.tally.withinCount} inside (${row.tally.withinNational.toLocaleString("en-US")})`,
       ),
-      ...result.otherWork.map(
-        (job) =>
-          `${job.withinHypothetical ? "inside" : "outside"}  ${job.title}  DOT ${job.dot}  SVP ${job.svp}  ${job.strength}  national ${job.national ?? "not in workbook"}`,
-      ),
+      ...[...result.otherWork]
+        .sort((a, b) => (b.national ?? 0) - (a.national ?? 0))
+        .map(
+          (job) =>
+            `${job.withinHypothetical ? "inside" : "outside"}  ${job.title}  DOT ${job.dot}  SVP ${job.svp}  ${job.strength}  national ${job.national ?? "not in workbook"} (2024 workbook)`,
+        ),
       "",
     ]);
     const blob = new Blob([lines.join("\n")], { type: "text/plain" });
@@ -168,8 +176,9 @@ export function HypoFilterGenerator() {
             <p className="text-sm text-ink/65 mt-1 max-w-3xl">
               Build the hypotheticals a judge or attorney would pose, then
               filter this case workbook of DOT occupations against them.
-              National figures are 2024 workbook counts. This does not supply
-              a wage opinion.
+              National job numbers are 2024 workbook DOT estimates for
+              significant numbers in the national economy. A labor-market
+              lookup adds BLS OEWS national, state, and metro figures beside them.
             </p>
           </div>
           <button type="button" className="text-sm text-emerald-700 hover:underline" onClick={useDemoCase}>
@@ -276,7 +285,7 @@ export function HypoFilterGenerator() {
               }}
               className={`${inputClass} w-full`}
             />
-            {result ? <ResultView result={result} /> : null}
+            {result ? <ResultView result={result} profile={profile} /> : null}
           </article>
         );
       })}
@@ -488,27 +497,46 @@ function RfcEditor({ rfc, onChange }: { rfc: RfcLimits; onChange: (rfc: RfcLimit
   );
 }
 
-function ResultView({ result }: { result: ReturnType<typeof filterHypothetical> }) {
+function ResultView({ result, profile }: { result: ReturnType<typeof filterHypothetical>; profile: VocationalProfile }) {
   const [exertion, setExertion] = useState<"all" | Exertion>("all");
   const [skill, setSkill] = useState<"all" | SkillLevel>("all");
   const [svp, setSvp] = useState<"all" | number>("all");
+  const [sortBy, setSortBy] = useState<"national" | "title">("national");
+  const transfer = transferableOccupations(profile.pastWork);
   const shown = result.otherWork.filter((job) => {
     if (exertion !== "all" && job.strength !== exertion) return false;
     if (skill !== "all" && skillFromSvp(job.svp) !== skill) return false;
     if (svp !== "all" && job.svp !== svp) return false;
     return true;
   });
-  const shownNational = shown.reduce((sum, job) => sum + (job.national ?? 0), 0);
+  const ordered = [...shown].sort((a, b) =>
+    sortBy === "title" ? a.title.localeCompare(b.title) : (b.national ?? -1) - (a.national ?? -1),
+  );
+  const shownInside = shown.filter((job) => job.withinHypothetical);
+  const shownNational = shownInside.reduce((sum, job) => sum + (job.national ?? 0), 0);
+  const transferNational = transfer.jobs.reduce((sum, job) => sum + (job.national ?? 0), 0);
   return (
     <div className="space-y-3 text-sm">
       <p className={result.precludedAll ? "text-amber-800" : "text-ink/80"}>{result.reason}</p>
-      <ul className="space-y-1">
-        {result.pastWork.map((work) => (
-          <li key={work.id}>
-            <strong>{work.title}.</strong> {work.generally} {work.actually}
+      <div className="border border-ink/10 rounded-md p-3 space-y-1">
+        <p className="font-semibold">National economy</p>
+        <p>
+          Significant numbers in the national economy: {result.otherCount.toLocaleString("en-US")} occupations and {result.nationalTotal.toLocaleString("en-US")} jobs inside this hypothetical.
+          Source: 2024 workbook national DOT estimates. This total is other work the person can do. It is not a state or metro count, and past work is not added to it.
+        </p>
+        <ul>
+          {result.pastWork.map((work) => (
+            <li key={work.id}>
+              Past work {work.title}{work.dot ? `, DOT ${work.dot}` : ""}: {work.national == null ? "national count not in the workbook" : `${work.national.toLocaleString("en-US")} national jobs, 2024 workbook`}. {work.generally} {work.actually}
+            </li>
+          ))}
+          <li>
+            Transferable skills: {transfer.jobs.length === 0
+              ? transfer.note
+              : `${transfer.jobs.length} occupations, ${transferNational.toLocaleString("en-US")} national jobs, 2024 workbook. ${transfer.note}`}
           </li>
-        ))}
-      </ul>
+        </ul>
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs border-collapse">
           <caption className="text-left font-semibold text-sm mb-1">Every exertional level</caption>
@@ -561,6 +589,12 @@ function ResultView({ result }: { result: ReturnType<typeof filterHypothetical> 
             ))}
           </select>
         </Field>
+        <Field label="Sort">
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value as "national" | "title")} className={inputClass}>
+            <option value="national">National job count</option>
+            <option value="title">Title</option>
+          </select>
+        </Field>
         <Field label="SVP">
           <select
             value={String(svp)}
@@ -575,17 +609,17 @@ function ResultView({ result }: { result: ReturnType<typeof filterHypothetical> 
         </Field>
       </div>
       <p>
-        Showing {shown.length} occupations
-        {exertion === "all" && skill === "all" && svp === "all" ? " across every level" : ""}.
-        {" "}2024 national count for this view: {shownNational.toLocaleString("en-US")}.
-        {" "}Inside this hypothetical: {result.otherCount}, national {result.nationalTotal.toLocaleString("en-US")}.
+        Showing {ordered.length} occupations
+        {exertion === "all" && skill === "all" && svp === "all" ? " across every level" : ""}, sorted by {sortBy === "national" ? "national job count" : "title"}.
+        {" "}Inside this view: {shownInside.length}, {shownNational.toLocaleString("en-US")} national jobs (2024 workbook).
+        {" "}Full hypothetical: {result.otherCount} occupations, {result.nationalTotal.toLocaleString("en-US")} national jobs.
       </p>
       <ul className="space-y-1 max-h-80 overflow-auto">
-        {shown.map((job) => (
+        {ordered.map((job) => (
           <li key={job.dot}>
             <span className={job.withinHypothetical ? "text-emerald-800" : "text-ink/45"}>
               {job.withinHypothetical ? "Inside" : "Outside"} · {job.title} · DOT {job.dot} · SVP {job.svp} ({skillFromSvp(job.svp)}) · {EXERTION_LABEL[job.strength]} ·{" "}
-              {job.national == null ? "national count not in workbook" : job.national.toLocaleString("en-US")}
+              {job.national == null ? "national count not in workbook" : `${job.national.toLocaleString("en-US")} national jobs, 2024 workbook`}
               {EXPLAIN_BEFORE_CITING.has(job.dot) ? " · explain how this work is performed today before citing it" : ""}
             </span>
           </li>

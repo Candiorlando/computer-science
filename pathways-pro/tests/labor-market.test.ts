@@ -5,7 +5,9 @@ import {
   applyObservation,
   emptySlice,
   metroArea7,
+  nationalArea7,
   oewsSeriesId,
+  planSeries,
   primarySoc,
   transferableOccupations,
 } from "../lib/labor-market";
@@ -23,6 +25,12 @@ test("Chicago cashier maps to the public OEWS series and Cook County metro", () 
     oewsSeriesId("M", metroArea7("16980"), "412011", "01"),
     "OEUM001698000000041201101",
   );
+  assert.equal(
+    oewsSeriesId("N", nationalArea7(), "412011", "01"),
+    "OEUN000000000000041201101",
+  );
+  const planned = planSeries(["41-2011.00"], "17", "16980");
+  assert.equal(planned.filter((item) => item.area === "national").length, 6);
   const slice = emptySlice();
   applyObservation(slice, "median", "-");
   applyObservation(slice, "employment", "");

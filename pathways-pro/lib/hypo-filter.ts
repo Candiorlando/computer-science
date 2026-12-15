@@ -118,6 +118,8 @@ export type Hypothetical = {
 export type PastWorkFinding = {
   id: string;
   title: string;
+  dot: string;
+  national: number | null;
   generally: string;
   actually: string;
 };
@@ -430,8 +432,9 @@ export function standardSequence(
 }
 
 function pastFinding(work: PastWork, limits: RfcLimits, precluded: string | null): PastWorkFinding {
+  const national = work.dot ? lookupJob(work.dot)?.national ?? null : null;
   if (precluded) {
-    return { id: work.id, title: work.title, generally: precluded, actually: "" };
+    return { id: work.id, title: work.title, dot: work.dot, national, generally: precluded, actually: "" };
   }
   const classified = work.dot ? lookupJob(work.dot) : undefined;
   const generalExertion = classified?.strength ?? work.exertionGenerally;
@@ -445,6 +448,8 @@ function pastFinding(work: PastWork, limits: RfcLimits, precluded: string | null
   return {
     id: work.id,
     title: work.title,
+    dot: work.dot,
+    national,
     generally: generalOk
       ? `${basis}Able to perform as generally performed (${EXERTION_LABEL[generalExertion]}${work.dot ? `, DOT ${work.dot}` : ", no DOT assigned"}).`
       : `${basis}Not able to perform as generally performed.`,
