@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { DemoPathLink } from "@/components/DemoAccessNotice";
 
 export const metadata: Metadata = {
   title: "Platform features",
@@ -34,7 +34,9 @@ export default function FeaturesPage() {
         ))}
       </ul>
       <p className="text-sm">
-        <Link href="/request-demo" className="text-emerald-800 underline">Request a demo</Link>
+        <DemoPathLink href="/request-demo" className="text-emerald-800 underline" noticeClassName="text-sm text-ink/70">
+          Request a demo
+        </DemoPathLink>
       </p>
     </div>
   );

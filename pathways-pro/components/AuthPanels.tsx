@@ -6,8 +6,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { DemoAccessNotice } from "@/components/DemoAccessNotice";
 import { registerClient, type Role } from "@/lib/users";
 import { signInDemo, signInWithPassword } from "@/lib/client-auth";
+import { DEMO_ACCESS_ENABLED } from "@/lib/demo-access";
 import { saveMode, saveSession } from "@/lib/session";
 
 type Tab = "signin" | "signup";
@@ -26,8 +28,12 @@ export function AuthCard() {
       </div>
       {tab === "signin" ? (
         <SignInPanel />
-      ) : (
+      ) : DEMO_ACCESS_ENABLED ? (
         <SignUpPanel onDone={() => setTab("signin")} />
+      ) : (
+        <div className="p-7">
+          <DemoAccessNotice className="text-sm text-ink/75" />
+        </div>
       )}
     </div>
   );
@@ -69,7 +75,11 @@ function SignInPanel() {
     setError("");
     const u = await signInWithPassword(email, password, role);
     if (!u) {
-      setError("Invalid credentials. Try the demo account below.");
+      setError(
+        DEMO_ACCESS_ENABLED
+          ? "Invalid credentials. Try the demo account below."
+          : "Invalid email or password.",
+      );
       return;
     }
     saveSession(u);
@@ -153,26 +163,32 @@ function SignInPanel() {
         Sign in as {role === "counselor" ? "Counselor" : "Client"}
       </button>
 
-      <div className="border-t border-ink/10 pt-4 text-xs text-ink/60 space-y-1">
-        <div>
-          <strong className="text-ink/80">Demo account:</strong>
+      {DEMO_ACCESS_ENABLED ? (
+        <div className="border-t border-ink/10 pt-4 text-xs text-ink/60 space-y-1">
+          <div>
+            <strong className="text-ink/80">Demo account:</strong>
+          </div>
+          <div>
+            Email:{" "}
+            <code className="bg-ink/5 px-1 rounded">
+              {role === "counselor"
+                ? "demo.counselor@pathwayspro.app"
+                : "demo.client@pathwayspro.app"}
+            </code>
+          </div>
+          <button
+            type="button"
+            onClick={demoLogin}
+            className="text-accent hover:underline mt-1 py-2 min-h-[44px]"
+          >
+            → One-click demo login
+          </button>
         </div>
-        <div>
-          Email:{" "}
-          <code className="bg-ink/5 px-1 rounded">
-            {role === "counselor"
-              ? "demo.counselor@pathwayspro.app"
-              : "demo.client@pathwayspro.app"}
-          </code>
+      ) : (
+        <div className="border-t border-ink/10 pt-4">
+          <DemoAccessNotice />
         </div>
-        <button
-          type="button"
-          onClick={demoLogin}
-          className="text-accent hover:underline mt-1 py-2 min-h-[44px]"
-        >
-          → One-click demo login
-        </button>
-      </div>
+      )}
 
       <Styles />
     </form>

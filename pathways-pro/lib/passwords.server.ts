@@ -1,6 +1,24 @@
-// Server-only demo passwords. Do not import this file from a client component.
-const PASSWORDS: Record<string, string> = {
-  "master.admin@pathwayspro.app": "MasterAdmin1!",
+// Server-only password checks. Do not import this file from a client component.
+import { scryptSync, timingSafeEqual } from "node:crypto";
+import {
+  DEMO_ACCESS_ENABLED,
+  DEMO_ACCOUNT_EMAILS,
+  DEMO_INVITE_ONLY_MESSAGE,
+  MASTER_ADMIN_EMAIL,
+  isPublicDemoAccount,
+} from "./demo-access";
+import {
+  MASTER_PASSWORD_HASH_HEX,
+  MASTER_PASSWORD_SALT_HEX,
+} from "./master-password.server";
+
+if (typeof window !== "undefined") {
+  throw new Error("passwords.server.ts must not load in the browser");
+}
+
+// Plaintext demo passwords stay on the server so they can be restored with
+// DEMO_ACCESS_ENABLED. They are not consulted while that flag is false.
+const DEMO_PASSWORDS: Record<string, string> = {
   "tenantadmin.chicagometro@pathwayspro.app": "TenantAdmin1!",
   "counselor.chicagometro@pathwayspro.app": "TenantUser1!",
   "tenantadmin.lakeshore@pathwayspro.app": "TenantAdmin1!",
@@ -43,10 +61,71 @@ const PASSWORDS: Record<string, string> = {
   "partner.internships@pathwayspro.app": "PartnerDemo3!",
 };
 
+function masterPasswordMatches(password: string): boolean {
+  const salt = Buffer.from(MASTER_PASSWORD_SALT_HEX, "hex");
+  const expected = Buffer.from(MASTER_PASSWORD_HASH_HEX, "hex");
+  const actual = scryptSync(password, salt, expected.length);
+  if (actual.length !== expected.length) return false;
+  return timingSafeEqual(actual, expected);
+}
+
 export function demoPasswordMatches(email: string, password: string): boolean {
-  return PASSWORDS[email.toLowerCase()] === password;
+  const key = email.toLowerCase().trim();
+  if (key === MASTER_ADMIN_EMAIL) return masterPasswordMatches(password);
+  if (!DEMO_ACCESS_ENABLED) return false;
+  const expected = DEMO_PASSWORDS[key];
+  if (expected === undefined || expected.length !== password.length) return false;
+  return timingSafeEqual(Buffer.from(expected), Buffer.from(password));
 }
 
 export function isDemoAccount(email: string): boolean {
-  return Object.prototype.hasOwnProperty.call(PASSWORDS, email.toLowerCase());
+  const key = email.toLowerCase().trim();
+  if (key === MASTER_ADMIN_EMAIL) return true;
+  return Object.prototype.hasOwnProperty.call(DEMO_PASSWORDS, key);
+}
+
+export function listedDemoEmails(): string[] {
+  return Object.keys(DEMO_PASSWORDS);
+}
+
+export type LoginDecision =
+  | { kind: "accept"; email: string }
+  | { kind: "reject"; status: number; error: string };
+
+export function evaluateLogin(
+  body: { email?: string; password?: string; demoEmail?: string } | null,
+): LoginDecision {
+  if (!body) return { kind: "reject", status: 400, error: "Sign in failed." };
+
+  if (body.demoEmail) {
+    const email = body.demoEmail.toLowerCase().trim();
+    if (!DEMO_ACCESS_ENABLED) {
+      return { kind: "reject", status: 403, error: DEMO_INVITE_ONLY_MESSAGE };
+    }
+    if (!isDemoAccount(email)) {
+      return { kind: "reject", status: 401, error: "Unknown demo account." };
+    }
+    return { kind: "accept", email };
+  }
+
+  const email = (body.email ?? "").toLowerCase().trim();
+  const password = body.password ?? "";
+  if (!email || !password) {
+    return { kind: "reject", status: 401, error: "Invalid email or password." };
+  }
+  if (!DEMO_ACCESS_ENABLED && isPublicDemoAccount(email)) {
+    return { kind: "reject", status: 403, error: DEMO_INVITE_ONLY_MESSAGE };
+  }
+  if (!demoPasswordMatches(email, password) || !isDemoAccount(email)) {
+    return { kind: "reject", status: 401, error: "Invalid email or password." };
+  }
+  return { kind: "accept", email };
+}
+
+export function demoRosterMatchesFlagList(): boolean {
+  const listed = new Set(listedDemoEmails());
+  return (
+    DEMO_ACCOUNT_EMAILS.length === listed.size &&
+    DEMO_ACCOUNT_EMAILS.every((email) => listed.has(email))
+  );
 }

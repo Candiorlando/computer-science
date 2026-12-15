@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { DemoPathLink } from "@/components/DemoAccessNotice";
 import { loadSession } from "@/lib/session";
 import { dashboardRoute } from "@/lib/rbac";
 import {
@@ -18,15 +19,13 @@ import {
 
 export default function HomePage() {
   const router = useRouter();
-  const [mounted, setMounted] = useState(false);
 
+  // Render the hero in the server HTML. A signed-in visitor is redirected
+  // after hydration; the public document must not wait on that effect.
   useEffect(() => {
-    setMounted(true);
     const u = loadSession();
     if (u) router.replace(dashboardRoute(u));
   }, [router]);
-
-  if (!mounted) return null;
 
   return (
     <div className="-mx-6 -mt-10 mb-[-2rem]">
@@ -266,13 +265,14 @@ function StakeholderSections() {
               </ul>
 
               {/* CTA */}
-              <Link
+              <DemoPathLink
                 href={s.ctaHref}
                 className="inline-flex items-center justify-center gap-2 bg-accent text-white font-semibold text-sm px-5 py-3 rounded-lg hover:bg-accent-light transition w-full"
+                noticeClassName="text-sm text-ink/70 text-center"
               >
                 {s.cta}
                 <ArrowRight className="w-4 h-4" />
-              </Link>
+              </DemoPathLink>
             </div>
           ))}
         </div>
@@ -303,12 +303,13 @@ function FinalCta() {
             Get Started Today
             <ArrowRight className="w-4 h-4" />
           </Link>
-          <Link
+          <DemoPathLink
             href="/request-demo"
             className="inline-flex items-center gap-2 border-2 border-white/40 text-white font-semibold px-8 py-3.5 rounded-lg hover:bg-white/10 transition text-sm"
+            noticeClassName="text-sm text-white/90"
           >
             Book a Demo
-          </Link>
+          </DemoPathLink>
         </div>
       </div>
     </section>

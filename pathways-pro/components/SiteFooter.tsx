@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { DemoPathLink } from "@/components/DemoAccessNotice";
 
 // Global two-zone footer, rendered by AppShell on every page.
 //
@@ -19,7 +20,6 @@ const EXPLORE = [
 
 const CONNECT = [
   { href: "/contact", label: "Let’s Connect" },
-  { href: "/demo", label: "Request a Demo" },
 ];
 
 export function SiteFooter() {
@@ -71,6 +71,15 @@ export function SiteFooter() {
                   </Link>
                 </li>
               ))}
+              <li>
+                <DemoPathLink
+                  href="/demo"
+                  className="text-sm text-ink/70 hover:text-accent transition"
+                  noticeClassName="text-sm text-ink/70"
+                >
+                  Request a Demo
+                </DemoPathLink>
+              </li>
               <li className="text-sm text-ink/70">
                 Email us at:{" "}
                 <a

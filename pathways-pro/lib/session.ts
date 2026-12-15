@@ -1,5 +1,6 @@
 "use client";
 
+import { DEMO_ACCESS_ENABLED, isPublicDemoAccount } from "./demo-access";
 import type { AnyUser } from "./users";
 
 const SESSION_KEY = "pathways-pro:session-v1";
@@ -11,7 +12,13 @@ export function loadSession(): AnyUser | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as AnyUser) : null;
+    if (!raw) return null;
+    const user = JSON.parse(raw) as AnyUser;
+    if (!DEMO_ACCESS_ENABLED && user?.email && isPublicDemoAccount(user.email)) {
+      clearSession();
+      return null;
+    }
+    return user;
   } catch {
     return null;
   }

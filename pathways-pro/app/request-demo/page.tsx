@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { DemoAccessNotice } from "@/components/DemoAccessNotice";
 import { DemoRequestForm } from "@/components/DemoRequestForm";
+import { DEMO_ACCESS_ENABLED } from "@/lib/demo-access";
 
 export const metadata: Metadata = {
   title: "Request a Demo | Pathways Pro",
@@ -8,6 +10,15 @@ export const metadata: Metadata = {
 };
 
 export default function RequestDemoPage() {
+  if (!DEMO_ACCESS_ENABLED) {
+    return (
+      <div className="max-w-xl mx-auto py-16 px-6 space-y-4">
+        <h1 className="text-3xl tracking-tight">Request a demo</h1>
+        <DemoAccessNotice className="text-base text-ink/80" />
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-12 items-start py-6">
       <div className="space-y-5 pt-2">

@@ -55,33 +55,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AnyUser | null>(null);
   const [mounted, setMounted] = useState(false);
 
+  const onPublicPage = isPublicPath(pathname);
+
   useEffect(() => {
-    setMounted(true);
     const session = loadSession();
     setUser(session);
-    if (!session && !isPublicPath(pathname)) {
+    setMounted(true);
+    if (!session && !onPublicPage) {
       const next = pathname + window.location.search;
       router.replace(loginPath(next));
     }
-  }, [pathname, router]);
+  }, [pathname, router, onPublicPage]);
 
-  if (!mounted) return <main id="content" />;
-  if (!user && !isPublicPath(pathname)) {
-    return (
-      <main id="content" className="max-w-6xl mx-auto px-6 py-10">
-        <p className="text-sm text-ink/70">Sign in to continue.</p>
-      </main>
-    );
-  }
-
-  // Public / unauthenticated — marketing header + centered content.
-  if (!user || isPublicPath(pathname)) {
+  // Public pages render on the server. Gating them on a client mount left
+  // the prerendered document as an empty <main>, so the home page looked
+  // blank until JavaScript hydrated.
+  if (onPublicPage) {
     return (
       <>
         <MarketingHeader />
         <main id="content" className="max-w-6xl mx-auto px-6 py-10">{children}</main>
         <SiteFooter />
       </>
+    );
+  }
+
+  if (!mounted) return <main id="content" />;
+  if (!user) {
+    return (
+      <main id="content" className="max-w-6xl mx-auto px-6 py-10">
+        <p className="text-sm text-ink/70">Sign in to continue.</p>
+      </main>
     );
   }
 

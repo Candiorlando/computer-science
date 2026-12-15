@@ -17,7 +17,9 @@ import {
   Monitor,
 } from "lucide-react";
 import type { Role } from "@/lib/users";
+import { DemoAccessNotice } from "@/components/DemoAccessNotice";
 import { safeNext, signInDemo, signInWithPassword } from "@/lib/client-auth";
+import { DEMO_ACCESS_ENABLED } from "@/lib/demo-access";
 import { saveMode, saveSession } from "@/lib/session";
 import {
   REQUESTABLE_ROLES,
@@ -72,29 +74,35 @@ export default function LoginPage() {
           {view === "login" ? <LoginForm /> : <RequestAccessForm />}
         </div>
 
-        {/* Demo mode card */}
-        <DemoModeCard />
-
-        <Link
-          href="/onboarding?mode=demo"
-          className="group block bg-white border border-accent/20 rounded-xl p-5 hover:border-accent/50 hover:shadow-sm transition"
-        >
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-lg bg-accent/10 text-accent grid place-items-center flex-shrink-0">
-              <Building2 className="w-4 h-4" />
-            </div>
-            <div className="space-y-1">
-              <p className="text-sm font-bold text-ink group-hover:text-accent transition">
-                Demo sign-up for a new entity
-              </p>
-              <p className="text-xs text-ink/60 leading-relaxed">
-                Preview the profile questions for agencies, rehabilitation providers,
-                businesses, vendors, employment partners, or vocational clients.
-                No production account is created.
-              </p>
-            </div>
+        {DEMO_ACCESS_ENABLED ? (
+          <>
+            <DemoModeCard />
+            <Link
+              href="/onboarding?mode=demo"
+              className="group block bg-white border border-accent/20 rounded-xl p-5 hover:border-accent/50 hover:shadow-sm transition"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-accent/10 text-accent grid place-items-center flex-shrink-0">
+                  <Building2 className="w-4 h-4" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-ink group-hover:text-accent transition">
+                    Demo sign-up for a new entity
+                  </p>
+                  <p className="text-xs text-ink/60 leading-relaxed">
+                    Preview the profile questions for agencies, rehabilitation providers,
+                    businesses, vendors, employment partners, or vocational clients.
+                    No production account is created.
+                  </p>
+                </div>
+              </div>
+            </Link>
+          </>
+        ) : (
+          <div className="bg-white border border-ink/15 rounded-xl p-5">
+            <DemoAccessNotice className="text-sm text-ink/75" />
           </div>
-        </Link>
+        )}
 
         <p className="text-center text-xs text-ink/50">
           Received an invitation?{" "}

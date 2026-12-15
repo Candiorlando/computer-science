@@ -15,6 +15,8 @@ import {
   type OnboardingRole,
 } from "@/lib/onboarding-constants";
 import { ENTITY_TYPES, recommendedFeatures } from "@/lib/ecosystem-profiles";
+import { DemoAccessNotice } from "@/components/DemoAccessNotice";
+import { DEMO_ACCESS_ENABLED } from "@/lib/demo-access";
 import { onboardingSchema } from "@/lib/onboarding-schema";
 
 const ORG_SIZES = ["1–10", "11–50", "51–200", "201–500", "501–1,000", "1,001+"];
@@ -80,6 +82,15 @@ export default function OnboardingPage() {
     const res = await fetch("/api/onboarding", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parsed.data) });
     if (!res.ok) { setErrors({ form: "Unable to submit your profile." }); return; }
     setSubmitted(true);
+  }
+
+  if (demoMode && !DEMO_ACCESS_ENABLED) {
+    return (
+      <div className="max-w-3xl mx-auto py-16 px-6 space-y-4">
+        <h1 className="text-3xl font-bold text-ink">Demo sign-up</h1>
+        <DemoAccessNotice className="text-base text-ink/80" />
+      </div>
+    );
   }
 
   if (submitted) return <div className="max-w-3xl mx-auto py-16 px-6 space-y-5"><h1 className="text-3xl font-bold text-ink">{demoMode ? "Demo profile complete." : "Profile submitted for review."}</h1><p className="text-ink/65">{demoMode ? "No production account was created. This preview shows how Pathways Pro classifies an entity and recommends a role-appropriate workspace." : "Your entity classification and requested profile have been captured. A platform or tenant administrator will provision the access appropriate to your role, contract, service relationship, and approved data scope."}</p></div>;

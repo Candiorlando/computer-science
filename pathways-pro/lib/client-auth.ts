@@ -1,3 +1,4 @@
+import { DEMO_ACCESS_ENABLED, isPublicDemoAccount } from "@/lib/demo-access";
 import { authenticate, type AnyUser, type Role } from "@/lib/users";
 
 export function loginPath(nextPath: string): string {
@@ -15,6 +16,8 @@ function publish(user: AnyUser): AnyUser {
 }
 
 export async function signInWithPassword(email: string, password: string, role?: Role): Promise<AnyUser | null> {
+  const key = email.toLowerCase().trim();
+  if (!DEMO_ACCESS_ENABLED && isPublicDemoAccount(key)) return null;
   if (role) {
     const local = authenticate(email, password, role);
     if (local) return publish(local);
@@ -35,6 +38,7 @@ export async function signInWithPassword(email: string, password: string, role?:
 }
 
 export async function signInDemo(email: string): Promise<AnyUser | null> {
+  if (!DEMO_ACCESS_ENABLED) return null;
   const response = await fetch("/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

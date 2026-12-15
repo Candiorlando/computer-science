@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEMO_ACCESS_ENABLED, DEMO_INVITE_ONLY_MESSAGE } from "@/lib/demo-access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +17,13 @@ const RequestSchema = z.object({
 // set (e.g. a Zapier / Make / Slack incoming webhook), the payload is
 // forwarded there so requests reach an inbox without a database.
 export async function POST(req: Request) {
+  if (!DEMO_ACCESS_ENABLED) {
+    return new Response(JSON.stringify({ error: DEMO_INVITE_ONLY_MESSAGE }), {
+      status: 403,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
   let body: z.infer<typeof RequestSchema>;
   try {
     body = RequestSchema.parse(await req.json());

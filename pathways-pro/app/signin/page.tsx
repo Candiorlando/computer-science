@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthCard } from "@/components/AuthPanels";
+import { DemoPathLink } from "@/components/DemoAccessNotice";
 
 export const metadata: Metadata = {
   title: "Sign in | Pathways Pro",
@@ -35,9 +36,9 @@ export default function SignInPage() {
         </div>
         <p className="text-sm text-ink/60">
           New to the platform?{" "}
-          <Link href="/request-demo" className="text-accent underline">
+          <DemoPathLink href="/request-demo" className="text-accent underline" noticeClassName="text-sm text-ink/70">
             Request a demo
-          </Link>{" "}
+          </DemoPathLink>{" "}
           and we&apos;ll set your team up.
         </p>
       </div>

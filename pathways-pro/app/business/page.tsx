@@ -8,6 +8,8 @@ import {
   type BusinessScopeRole,
   type VendorType,
 } from "@/lib/users";
+import { DemoAccessNotice } from "@/components/DemoAccessNotice";
+import { DEMO_ACCESS_ENABLED } from "@/lib/demo-access";
 import { loadSession, saveSession } from "@/lib/session";
 import { seedBusinessPortal } from "@/lib/business-portal-seed";
 
@@ -509,20 +511,24 @@ function FinalCta() {
             workflow without seeding your own data.
           </p>
 
-          <div className="grid grid-cols-1 gap-3 text-sm pt-2">
-            <DemoChip
-              label="Business client (HR / Risk / Adjuster)"
-              email="aisha.hassan@acmelogistics.com"
-            />
-            <DemoChip
-              label="Vendor (Job coach or Forensic expert)"
-              email="damon.r@vocconnections.org"
-            />
-            <DemoChip
-              label="Counselor (sees Business View)"
-              email="candace.metcalf@pathwayspro.app"
-            />
-          </div>
+          {DEMO_ACCESS_ENABLED ? (
+            <div className="grid grid-cols-1 gap-3 text-sm pt-2">
+              <DemoChip
+                label="Business client (HR / Risk / Adjuster)"
+                email="aisha.hassan@acmelogistics.com"
+              />
+              <DemoChip
+                label="Vendor (Job coach or Forensic expert)"
+                email="damon.r@vocconnections.org"
+              />
+              <DemoChip
+                label="Counselor (sees Business View)"
+                email="candace.metcalf@pathwayspro.app"
+              />
+            </div>
+          ) : (
+            <DemoAccessNotice className="text-sm text-ink/75" />
+          )}
         </div>
 
         <div className="bg-cream border border-ink/15 rounded-lg shadow-sm overflow-hidden">
@@ -545,6 +551,10 @@ function FinalCta() {
           </div>
           {tab === "signin" ? (
             <SignInPanel />
+          ) : !DEMO_ACCESS_ENABLED ? (
+            <div className="p-6">
+              <DemoAccessNotice className="text-sm text-ink/75" />
+            </div>
           ) : tab === "signup-business" ? (
             <BusinessSignUpPanel onDone={() => setTab("signin")} />
           ) : (
@@ -615,7 +625,11 @@ function SignInPanel() {
     const { signInWithPassword } = await import("@/lib/client-auth");
     const u = await signInWithPassword(email, password, role);
     if (!u) {
-      setError("Invalid credentials. Use the demo launcher on the sign-in page.");
+      setError(
+        DEMO_ACCESS_ENABLED
+          ? "Invalid credentials. Use the demo launcher on the sign-in page."
+          : "Invalid email or password.",
+      );
       return;
     }
     saveSession(u);

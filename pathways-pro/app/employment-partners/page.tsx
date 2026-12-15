@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { DemoPathLink } from "@/components/DemoAccessNotice";
 
 export const metadata: Metadata = {
   title: "Employment Partners | Pathways Pro",
@@ -552,12 +552,13 @@ function PartnerCta() {
           >
             Schedule a briefing
           </a>
-          <Link
+          <DemoPathLink
             href="/request-demo"
             className="border border-accent text-accent font-semibold px-6 py-3 rounded-md hover:bg-accent/5 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            noticeClassName="text-sm text-ink/70"
           >
             Request a full demo
-          </Link>
+          </DemoPathLink>
         </div>
         <p className="text-xs text-ink/50 pt-4">
           Pathways Pro. Rehabilitation, unified.
