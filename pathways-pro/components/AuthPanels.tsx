@@ -6,7 +6,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { authenticate, registerClient, type Role } from "@/lib/users";
+import { registerClient, type Role } from "@/lib/users";
+import { signInDemo, signInWithPassword } from "@/lib/client-auth";
 import { saveMode, saveSession } from "@/lib/session";
 
 type Tab = "signin" | "signup";
@@ -63,10 +64,10 @@ function SignInPanel() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    const u = authenticate(email, password, role);
+    const u = await signInWithPassword(email, password, role);
     if (!u) {
       setError("Invalid credentials. Try the demo account below.");
       return;
@@ -76,12 +77,12 @@ function SignInPanel() {
     router.push(u.role === "counselor" ? "/case-search" : "/portal");
   }
 
-  function demoLogin() {
+  async function demoLogin() {
     const demoEmail =
       role === "counselor"
         ? "demo.counselor@pathwayspro.app"
         : "demo.client@pathwayspro.app";
-    const u = authenticate(demoEmail, "demo1234", role);
+    const u = await signInDemo(demoEmail);
     if (u) {
       saveSession(u);
       if (u.role === "counselor" || u.role === "client") saveMode(u.role);
@@ -163,9 +164,6 @@ function SignInPanel() {
               ? "demo.counselor@pathwayspro.app"
               : "demo.client@pathwayspro.app"}
           </code>
-        </div>
-        <div>
-          Password: <code className="bg-ink/5 px-1 rounded">demo1234</code>
         </div>
         <button
           type="button"

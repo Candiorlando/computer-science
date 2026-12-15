@@ -78,7 +78,6 @@ function HeroSection() {
           </div>
         </div>
 
-        {/* Hero image placeholder */}
         <div className="hidden md:flex items-center justify-center">
           <div className="relative w-full max-w-md aspect-[4/3] rounded-2xl bg-white/10 backdrop-blur border border-white/20 flex items-center justify-center overflow-hidden">
             <div className="text-center space-y-3 p-8">
@@ -87,9 +86,6 @@ function HeroSection() {
               </div>
               <p className="text-white/70 text-sm font-medium">
                 Health, Wellness &amp; Human Connection
-              </p>
-              <p className="text-white/50 text-xs">
-                Hero image placeholder — add uplifting imagery here
               </p>
             </div>
             {/* Floating metric badges */}

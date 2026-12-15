@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  authenticate,
   registerBusinessUser,
   registerVendorUser,
   type BusinessScopeRole,
@@ -514,17 +513,14 @@ function FinalCta() {
             <DemoChip
               label="Business client (HR / Risk / Adjuster)"
               email="aisha.hassan@acmelogistics.com"
-              password="demo1234"
             />
             <DemoChip
               label="Vendor (Job coach or Forensic expert)"
               email="damon.r@vocconnections.org"
-              password="demo1234"
             />
             <DemoChip
               label="Counselor (sees Business View)"
               email="candace.metcalf@pathwayspro.app"
-              password="CRC2026!"
             />
           </div>
         </div>
@@ -587,11 +583,9 @@ function TabButton({
 function DemoChip({
   label,
   email,
-  password,
 }: {
   label: string;
   email: string;
-  password: string;
 }) {
   return (
     <div className="border border-ink/15 bg-cream rounded-md p-3">
@@ -601,9 +595,7 @@ function DemoChip({
       <div className="text-xs">
         Email <code className="bg-ink/5 px-1 rounded">{email}</code>
       </div>
-      <div className="text-xs mt-1">
-        Password <code className="bg-ink/5 px-1 rounded">{password}</code>
-      </div>
+      <div className="text-xs mt-1 text-ink/60">Sign in with the demo launcher. The password is not shown here.</div>
     </div>
   );
 }
@@ -617,12 +609,13 @@ function SignInPanel() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    const u = authenticate(email, password, role);
+    const { signInWithPassword } = await import("@/lib/client-auth");
+    const u = await signInWithPassword(email, password, role);
     if (!u) {
-      setError("Invalid credentials. Use one of the demo accounts on the left.");
+      setError("Invalid credentials. Use the demo launcher on the sign-in page.");
       return;
     }
     saveSession(u);

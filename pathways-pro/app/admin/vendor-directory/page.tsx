@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRequireSession } from "@/lib/use-require-session";
 import {
   ListChecks,
   Search,
@@ -77,6 +78,7 @@ const TYPE_COLORS: Record<string, string> = {
 };
 
 export default function VendorDirectoryPage() {
+  const ready = useRequireSession();
   const [query, setQuery] = useState("");
 
   const filtered = MOCK_VENDORS.filter(
@@ -85,6 +87,7 @@ export default function VendorDirectoryPage() {
       v.organization.toLowerCase().includes(query.toLowerCase()) ||
       v.type.toLowerCase().includes(query.toLowerCase()),
   );
+  if (!ready) return null;
 
   return (
     <div className="space-y-6">

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { loginPath } from "@/lib/client-auth";
 import { loadSession } from "@/lib/session";
 import { isAdminRole } from "@/lib/rbac";
 import type { AnyUser } from "@/lib/users";
@@ -50,20 +51,35 @@ function isPublicPath(pathname: string): boolean {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [user, setUser] = useState<AnyUser | null>(null);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
-    setUser(loadSession());
-  }, [pathname]);
+    const session = loadSession();
+    setUser(session);
+    if (!session && !isPublicPath(pathname)) {
+      const next = pathname + window.location.search;
+      router.replace(loginPath(next));
+    }
+  }, [pathname, router]);
+
+  if (!mounted) return <main id="content" />;
+  if (!user && !isPublicPath(pathname)) {
+    return (
+      <main id="content" className="max-w-6xl mx-auto px-6 py-10">
+        <p className="text-sm text-ink/70">Sign in to continue.</p>
+      </main>
+    );
+  }
 
   // Public / unauthenticated — marketing header + centered content.
-  if (!mounted || !user || isPublicPath(pathname)) {
+  if (!user || isPublicPath(pathname)) {
     return (
       <>
         <MarketingHeader />
-        <main className="max-w-6xl mx-auto px-6 py-10">{children}</main>
+        <main id="content" className="max-w-6xl mx-auto px-6 py-10">{children}</main>
         <SiteFooter />
       </>
     );
@@ -75,7 +91,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen">
         <LeftNav />
         <div className="flex-1 min-w-0 flex flex-col">
-          <main className="flex-1 px-6 md:px-10 py-8 max-w-6xl w-full mx-auto">
+          <main id="content" className="flex-1 px-6 md:px-10 py-8 max-w-6xl w-full mx-auto">
             {children}
           </main>
           <SiteFooter />
@@ -88,7 +104,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex flex-col">
       <ClientTopNav />
-      <main className="flex-1 px-6 md:px-10 py-8 max-w-6xl w-full mx-auto">
+      <main id="content" className="flex-1 px-6 md:px-10 py-8 max-w-6xl w-full mx-auto">
         {children}
       </main>
       <SiteFooter />

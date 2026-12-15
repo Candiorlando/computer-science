@@ -3,9 +3,11 @@ import Link from "next/link";
 import { CareerAssessmentDemo } from "@/components/CareerAssessmentDemo";
 
 export const metadata: Metadata = {
-  title: "Free Career Assessments — Pathways Pro",
+  title: "Free career assessments",
   description:
     "Take the Interest Profiler (RIASEC), the Big Five Personality Inventory, and a work-environment check — free, no sign-up, instant results with best-fit careers.",
+  alternates: { canonical: "/training/assessments" },
+  openGraph: { title: "Free career assessments · Pathways Pro" },
 };
 
 export default function AssessmentsPage() {

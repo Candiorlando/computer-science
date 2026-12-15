@@ -232,7 +232,7 @@ export function CareerAssessmentDemo() {
         <p className="text-xs uppercase tracking-widest text-accent">
           Free Pathways Pro experience · no sign-up
         </p>
-        <h3 className="text-2xl tracking-tight">Try the assessments yourself</h3>
+        <h2 className="text-2xl tracking-tight">Try the assessments yourself</h2>
         <p className="text-ink/75 prose-narrow">
           Take the same instruments Pathways Pro uses with clients — the{" "}
           <strong>Interest Profiler</strong> (RIASEC), the{" "}
@@ -361,10 +361,10 @@ export function CareerAssessmentDemo() {
             <p className="text-xs uppercase tracking-widest text-accent">
               Your matches
             </p>
-            <h3 className="text-3xl tracking-tight">
+            <h2 className="text-3xl tracking-tight">
               Holland Code:{" "}
               <span className="text-accent font-semibold">{results.code}</span>
-            </h3>
+            </h2>
             {!allAnswered && (
               <p className="text-sm text-ink/60">
                 Based on the {answeredCount} question

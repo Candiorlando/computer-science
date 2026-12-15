@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRequireSession } from "@/lib/use-require-session";
 import {
   BarChart3,
   Bot,
@@ -96,6 +97,7 @@ const eventRows = [
 ];
 
 export default function GemSuitePage() {
+  const ready = useRequireSession();
   const [active, setActive] = useState<ModuleId>("target");
   const [targetSegment, setTargetSegment] = useState("Corporate HR / Workforce Development");
   const [deliverable, setDeliverable] = useState("B2B Pitch Letter");
@@ -104,6 +106,7 @@ export default function GemSuitePage() {
   );
 
   const roster = useMemo(() => leads.map((lead) => lead.email).join("; "), []);
+  if (!ready) return null;
 
   return (
     <div className="space-y-6">

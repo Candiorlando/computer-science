@@ -10,7 +10,9 @@ import {
   type VendorType,
   type BusinessScopeRole,
   type PartnerOrgType,
+  type ClientUser,
 } from "@/lib/users";
+import { FORENSIC_SUBTYPE_LABEL, type ForensicSubtype } from "@/lib/new-case";
 
 /* ═══════════════════════════════════════════════════════════════════════
    AddEntityModal — counselor-initiated entity creation with invite email.
@@ -87,6 +89,10 @@ export function AddEntityModal({ counselor, onClose, onSuccess, initial }: Props
   // Client-specific
   const [dob, setDob] = useState("");
   const [goal, setGoal] = useState("");
+  const [claimNumber, setClaimNumber] = useState("");
+  const [forensicCase, setForensicCase] = useState(false);
+  const [forensicSubtype, setForensicSubtype] = useState<ForensicSubtype | "">("");
+  const [emailClient, setEmailClient] = useState(false);
 
   // Business-specific
   const [orgName, setOrgName] = useState(initial?.orgName ?? "");
@@ -111,6 +117,10 @@ export function AddEntityModal({ counselor, onClose, onSuccess, initial }: Props
     setEmail("");
     setDob("");
     setGoal("");
+    setClaimNumber("");
+    setForensicCase(false);
+    setForensicSubtype("");
+    setEmailClient(false);
     setOrgName("");
     setJobTitle("");
     setScopeRole("hr_director");
@@ -142,9 +152,15 @@ export function AddEntityModal({ counselor, onClose, onSuccess, initial }: Props
             firstName,
             lastName,
             email,
-            password: tempPassword,
+            password: email.trim() ? tempPassword : undefined,
             dob,
             goal,
+            claimNumber,
+            caseKind: forensicCase ? "forensic" : "vocational-rehabilitation",
+            forensicSubtype: forensicCase ? (forensicSubtype as ClientUser["forensicSubtype"]) : undefined,
+            emailClient,
+            counselorEmail: counselor.email,
+            counselorName: `${counselor.name}, ${counselor.credentials}`,
           });
           break;
         case "business":
@@ -188,7 +204,17 @@ export function AddEntityModal({ counselor, onClose, onSuccess, initial }: Props
         return;
       }
 
-      // 2. Send invitation email
+      const sendInvite = entityType !== "client" || (emailClient && email.trim().length > 0);
+      if (!sendInvite) {
+        setSuccess(`${ENTITY_LABELS[entityType]} "${firstName} ${lastName}" created. No invitation was sent.`);
+        setTimeout(() => {
+          onSuccess();
+          onClose();
+        }, 800);
+        return;
+      }
+
+      // 2. Send invitation email only when the counselor opted in and an address is present.
       const inviteRes = await fetch("/api/entities/invite", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -260,7 +286,7 @@ export function AddEntityModal({ counselor, onClose, onSuccess, initial }: Props
             </button>
           </div>
           <p className="text-sm text-ink/60 mt-1">
-            Create a profile and send an invitation to claim access.
+            Create a profile. A vocational client is emailed only if you choose to send an invitation.
           </p>
         </div>
 
@@ -307,13 +333,13 @@ export function AddEntityModal({ counselor, onClose, onSuccess, initial }: Props
             </FormField>
           </div>
 
-          <FormField label="Email address">
+          <FormField label={entityType === "client" ? "Email address (optional)" : "Email address"}>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              required
-              placeholder="they will receive an invitation here"
+              required={entityType !== "client"}
+              placeholder={entityType === "client" ? "Leave blank if you will not contact the client" : "they will receive an invitation here"}
               className="entity-input"
             />
           </FormField>
@@ -339,6 +365,33 @@ export function AddEntityModal({ counselor, onClose, onSuccess, initial }: Props
                   className="entity-input"
                 />
               </FormField>
+              <FormField label={forensicCase ? "Case number" : "Case number (optional)"}>
+                <input
+                  type="text"
+                  value={claimNumber}
+                  onChange={(e) => setClaimNumber(e.target.value)}
+                  placeholder={forensicCase ? "SSA or claim number" : "Optional"}
+                  className="entity-input"
+                />
+              </FormField>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" checked={forensicCase} onChange={(e) => { setForensicCase(e.target.checked); if (e.target.checked) setEmailClient(false); }} />
+                <span>Forensic case. The case number is shown on the case page. Email stays off unless you opt in.</span>
+              </label>
+              {forensicCase && (
+                <FormField label="Forensic type">
+                  <select value={forensicSubtype} onChange={(e) => setForensicSubtype(e.target.value as ForensicSubtype | "")} className="entity-input" required>
+                    <option value="">Select</option>
+                    {Object.entries(FORENSIC_SUBTYPE_LABEL).map(([id, label]) => (
+                      <option key={id} value={id}>{label}</option>
+                    ))}
+                  </select>
+                </FormField>
+              )}
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" checked={emailClient} onChange={(e) => setEmailClient(e.target.checked)} />
+                <span>Email the client a portal invite. Leave this off and no message is sent.</span>
+              </label>
             </>
           )}
 

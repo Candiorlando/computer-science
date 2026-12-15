@@ -18,7 +18,7 @@ export default function CaseAssessmentPage() {
 
   useEffect(() => {
     const s = loadSession();
-    if (!s) return router.replace("/");
+    if (!s) return router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     if (s.role !== "counselor") return router.replace("/portal");
     setUser(s);
   }, [router]);

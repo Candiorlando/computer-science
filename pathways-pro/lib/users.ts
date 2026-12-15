@@ -122,7 +122,7 @@ export type AnyUser =
 export const COUNSELORS: Record<string, CounselorUser> = {
   "master.admin@pathwayspro.app": {
     email: "master.admin@pathwayspro.app",
-    password: "MasterAdmin1!",
+    password: "",
     name: "Platform Master Admin",
     credentials: "Platform Administrator",
     office: "Corporate HQ",
@@ -134,7 +134,7 @@ export const COUNSELORS: Record<string, CounselorUser> = {
   },
   "tenantadmin.chicagometro@pathwayspro.app": {
     email: "tenantadmin.chicagometro@pathwayspro.app",
-    password: "TenantAdmin1!",
+    password: "",
     name: "Renee Okafor",
     credentials: "CRC · Tenant Administrator",
     office: "Chicago Metro HQ",
@@ -147,7 +147,7 @@ export const COUNSELORS: Record<string, CounselorUser> = {
   },
   "counselor.chicagometro@pathwayspro.app": {
     email: "counselor.chicagometro@pathwayspro.app",
-    password: "TenantUser1!",
+    password: "",
     name: "Marcus Delgado",
     credentials: "CRC",
     office: "Chicago Metro — South Loop",
@@ -160,7 +160,7 @@ export const COUNSELORS: Record<string, CounselorUser> = {
   },
   "tenantadmin.lakeshore@pathwayspro.app": {
     email: "tenantadmin.lakeshore@pathwayspro.app",
-    password: "TenantAdmin1!",
+    password: "",
     name: "Priya Nandakumar",
     credentials: "CRC · Tenant Administrator",
     office: "Lakeshore HQ",
@@ -173,7 +173,7 @@ export const COUNSELORS: Record<string, CounselorUser> = {
   },
   "candace.metcalf@pathwayspro.app": {
     email: "candace.metcalf@pathwayspro.app",
-    password: "CRC2026!",
+    password: "",
     name: "Candace Metcalf",
     credentials: "CRC · LPC",
     office: "Chicago Office",
@@ -190,7 +190,7 @@ export const COUNSELORS: Record<string, CounselorUser> = {
   },
   "demo.counselor@pathwayspro.app": {
     email: "demo.counselor@pathwayspro.app",
-    password: "demo1234",
+    password: "",
     name: "Demo Counselor",
     credentials: "CRC · CVE",
     office: "Demo Office",
@@ -205,7 +205,7 @@ export const COUNSELORS: Record<string, CounselorUser> = {
   },
   "demo.vrspecialist@pathwayspro.app": {
     email: "demo.vrspecialist@pathwayspro.app",
-    password: "demo1234",
+    password: "",
     name: "Sam Rivera",
     credentials: "VR Specialist · CCWS",
     office: "Demo Office — South Loop",
@@ -220,7 +220,7 @@ export const COUNSELORS: Record<string, CounselorUser> = {
   // Neutral pathwayspro.app demo counselors per spec
   "counselor.demo1@pathwayspro.app": {
     email: "counselor.demo1@pathwayspro.app",
-    password: "DemoCounselor1!",
+    password: "",
     name: "Alex Morgan",
     credentials: "VR Counselor I",
     office: "Pathways Pro Demo",
@@ -235,7 +235,7 @@ export const COUNSELORS: Record<string, CounselorUser> = {
   },
   "counselor.demo2@pathwayspro.app": {
     email: "counselor.demo2@pathwayspro.app",
-    password: "DemoCounselor2!",
+    password: "",
     name: "Drew Hayes",
     credentials: "VR Counselor II",
     office: "Pathways Pro Demo",
@@ -249,7 +249,7 @@ export const COUNSELORS: Record<string, CounselorUser> = {
   },
   "crc.counselor@pathwayspro.app": {
     email: "crc.counselor@pathwayspro.app",
-    password: "CRCdemo2026!",
+    password: "",
     name: "Robin Khatri",
     credentials: "CRC · LPC",
     office: "Pathways Pro Demo",
@@ -264,10 +264,16 @@ export const COUNSELORS: Record<string, CounselorUser> = {
   },
 };
 
+function demoAppointment(daysAhead: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + daysAhead);
+  return date.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+}
+
 export const CLIENTS: Record<string, ClientUser> = {
   "client.chicagometro@pathwayspro.app": {
     email: "client.chicagometro@pathwayspro.app",
-    password: "TenantClient1!",
+    password: "",
     name: "Aisha Bell",
     dob: "1998-04-12",
     caseId: "CM-2026-0007",
@@ -277,11 +283,11 @@ export const CLIENTS: Record<string, ClientUser> = {
     status: "In Training",
     progress: 55,
     role: "client",
-    nextAppt: "July 22, 2026",
+    nextAppt: demoAppointment(21),
   },
   "client.lakeshore@pathwayspro.app": {
     email: "client.lakeshore@pathwayspro.app",
-    password: "TenantClient1!",
+    password: "",
     name: "Devon Marsh",
     dob: "1990-09-03",
     caseId: "LS-2026-0003",
@@ -291,11 +297,11 @@ export const CLIENTS: Record<string, ClientUser> = {
     status: "Intake",
     progress: 10,
     role: "client",
-    nextAppt: "July 18, 2026",
+    nextAppt: demoAppointment(18),
   },
   "jordan.hayes@vr.client": {
     email: "jordan.hayes@vr.client",
-    password: "client1234",
+    password: "",
     name: "Jordan Hayes",
     dob: "1991-03-14",
     caseId: "VR-2026-0041",
@@ -305,11 +311,11 @@ export const CLIENTS: Record<string, ClientUser> = {
     status: "In Training",
     progress: 68,
     role: "client",
-    nextAppt: "June 16, 2026",
+    nextAppt: demoAppointment(16),
   },
   "priya.sharma@vr.client": {
     email: "priya.sharma@vr.client",
-    password: "client1234",
+    password: "",
     name: "Priya Sharma",
     dob: "1998-07-22",
     caseId: "VR-2026-0038",
@@ -319,11 +325,11 @@ export const CLIENTS: Record<string, ClientUser> = {
     status: "Job Placement",
     progress: 94,
     role: "client",
-    nextAppt: "June 13, 2026",
+    nextAppt: demoAppointment(13),
   },
   "marcus.thomas@vr.client": {
     email: "marcus.thomas@vr.client",
-    password: "client1234",
+    password: "",
     name: "Marcus Thomas",
     dob: "1985-11-02",
     caseId: "VR-2026-0029",
@@ -333,11 +339,11 @@ export const CLIENTS: Record<string, ClientUser> = {
     status: "Assessment Phase",
     progress: 22,
     role: "client",
-    nextAppt: "June 18, 2026",
+    nextAppt: demoAppointment(20),
   },
   "diana.reyes@vr.client": {
     email: "diana.reyes@vr.client",
-    password: "client1234",
+    password: "",
     name: "Diana Reyes",
     dob: "1979-04-18",
     caseId: "VR-2026-0014",
@@ -347,11 +353,11 @@ export const CLIENTS: Record<string, ClientUser> = {
     status: "In Training",
     progress: 45,
     role: "client",
-    nextAppt: "June 17, 2026",
+    nextAppt: demoAppointment(17),
   },
   "leon.washington@vr.client": {
     email: "leon.washington@vr.client",
-    password: "client1234",
+    password: "",
     name: "Leon Washington",
     dob: "2002-09-30",
     caseId: "VR-2026-0052",
@@ -361,11 +367,11 @@ export const CLIENTS: Record<string, ClientUser> = {
     status: "Intake",
     progress: 8,
     role: "client",
-    nextAppt: "June 15, 2026",
+    nextAppt: demoAppointment(15),
   },
   "demo.client@pathwayspro.app": {
     email: "demo.client@pathwayspro.app",
-    password: "demo1234",
+    password: "",
     name: "Demo Client",
     dob: "1995-01-01",
     caseId: "VR-DEMO-0001",
@@ -375,11 +381,11 @@ export const CLIENTS: Record<string, ClientUser> = {
     status: "Assessment Phase",
     progress: 30,
     role: "client",
-    nextAppt: "June 20, 2026",
+    nextAppt: demoAppointment(12),
   },
   "demo.student@pathwayspro.app": {
     email: "demo.student@pathwayspro.app",
-    password: "demo1234",
+    password: "",
     name: "Avery Chen",
     dob: "2006-09-12",
     caseId: "VR-DEMO-0002",
@@ -389,11 +395,11 @@ export const CLIENTS: Record<string, ClientUser> = {
     status: "Intake",
     progress: 15,
     role: "client",
-    nextAppt: "June 21, 2026",
+    nextAppt: demoAppointment(14),
   },
   "demo.entrepreneur@pathwayspro.app": {
     email: "demo.entrepreneur@pathwayspro.app",
-    password: "demo1234",
+    password: "",
     name: "Casey Morgan",
     dob: "1988-04-03",
     caseId: "VR-DEMO-0003",
@@ -403,13 +409,13 @@ export const CLIENTS: Record<string, ClientUser> = {
     status: "Assessment Phase",
     progress: 55,
     role: "client",
-    nextAppt: "June 22, 2026",
+    nextAppt: demoAppointment(19),
   },
   // Neutral pathwayspro.app demo clients per spec — Job seeker,
   // Student with disability, and Entrepreneurship-track client.
   "client.jobseeker@pathwayspro.app": {
     email: "client.jobseeker@pathwayspro.app",
-    password: "ClientA2026!",
+    password: "",
     name: "Riley Anderson",
     dob: "1996-02-18",
     caseId: "VR-DEMO-A001",
@@ -423,7 +429,7 @@ export const CLIENTS: Record<string, ClientUser> = {
   },
   "client.student@pathwayspro.app": {
     email: "client.student@pathwayspro.app",
-    password: "ClientB2026!",
+    password: "",
     name: "Taylor Brooks",
     dob: "2007-09-04",
     caseId: "VR-DEMO-B002",
@@ -437,7 +443,7 @@ export const CLIENTS: Record<string, ClientUser> = {
   },
   "client.entrepreneur@pathwayspro.app": {
     email: "client.entrepreneur@pathwayspro.app",
-    password: "ClientC2026!",
+    password: "",
     name: "Jordan Stevens",
     dob: "1989-11-23",
     caseId: "VR-DEMO-C003",
@@ -459,27 +465,27 @@ export function authenticate(
   const key = email.toLowerCase().trim();
   if (role === "counselor") {
     const record = COUNSELORS[key];
-    if (record && record.password === password) return record;
+    if (record && record.password && record.password === password) return record;
     return null;
   }
   if (role === "business") {
     const record = getAllBusinessUsers()[key];
-    if (record && record.password === password) return record;
+    if (record && record.password && record.password === password) return record;
     return null;
   }
   if (role === "vendor") {
     const record = getAllVendorUsers()[key];
-    if (record && record.password === password) return record;
+    if (record && record.password && record.password === password) return record;
     return null;
   }
   if (role === "partner") {
     const record = getAllPartnerUsers()[key];
-    if (record && record.password === password) return record;
+    if (record && record.password && record.password === password) return record;
     return null;
   }
   const all = getAllClients();
   const record = all[key];
-  if (record && record.password === password) return record;
+  if (record && record.password && record.password === password) return record;
   return null;
 }
 
@@ -491,7 +497,7 @@ export function authenticate(
 export const BUSINESS_USERS_SEED: Record<string, BusinessUser> = {
   "hr.metrofoods@pathwayspro.app": {
     email: "hr.metrofoods@pathwayspro.app",
-    password: "TenantBiz1!",
+    password: "",
     name: "Nora Fitzgerald",
     title: "Director of HR",
     scopeRole: "hr_director",
@@ -502,7 +508,7 @@ export const BUSINESS_USERS_SEED: Record<string, BusinessUser> = {
   },
   "aisha.hassan@acmelogistics.com": {
     email: "aisha.hassan@acmelogistics.com",
-    password: "demo1234",
+    password: "",
     name: "Aisha Hassan",
     title: "Director of HR",
     scopeRole: "hr_director",
@@ -512,7 +518,7 @@ export const BUSINESS_USERS_SEED: Record<string, BusinessUser> = {
   },
   "j.fontaine@meridianclaims.com": {
     email: "j.fontaine@meridianclaims.com",
-    password: "demo1234",
+    password: "",
     name: "Jules Fontaine",
     title: "Senior Workers' Comp Adjuster",
     scopeRole: "adjuster",
@@ -523,7 +529,7 @@ export const BUSINESS_USERS_SEED: Record<string, BusinessUser> = {
   // Neutral pathwayspro.app demo business clients per spec
   "business.smallco@pathwayspro.app": {
     email: "business.smallco@pathwayspro.app",
-    password: "BizDemo1!",
+    password: "",
     name: "Sam Cooper",
     title: "Owner / HR Lead",
     scopeRole: "hr_director",
@@ -533,7 +539,7 @@ export const BUSINESS_USERS_SEED: Record<string, BusinessUser> = {
   },
   "business.corporate@pathwayspro.app": {
     email: "business.corporate@pathwayspro.app",
-    password: "BizDemo2!",
+    password: "",
     name: "Morgan Patel",
     title: "VP of People",
     scopeRole: "hr_director",
@@ -543,7 +549,7 @@ export const BUSINESS_USERS_SEED: Record<string, BusinessUser> = {
   },
   "business.nonprofit@pathwayspro.app": {
     email: "business.nonprofit@pathwayspro.app",
-    password: "BizDemo3!",
+    password: "",
     name: "Avery Singh",
     title: "Director of Operations",
     scopeRole: "hr_director",
@@ -556,7 +562,7 @@ export const BUSINESS_USERS_SEED: Record<string, BusinessUser> = {
 export const VENDOR_USERS_SEED: Record<string, VendorUser> = {
   "damon.r@vocconnections.org": {
     email: "damon.r@vocconnections.org",
-    password: "demo1234",
+    password: "",
     name: "Damon Reyes",
     credentials: "CESP",
     vendorOrgId: "vendor-vocconn",
@@ -566,7 +572,7 @@ export const VENDOR_USERS_SEED: Record<string, VendorUser> = {
   },
   "p.osei@piedmontforensic.com": {
     email: "p.osei@piedmontforensic.com",
-    password: "demo1234",
+    password: "",
     name: "Priya Osei",
     credentials: "CRC · CVE · ABVE/D",
     vendorOrgId: "vendor-piedmont",
@@ -576,7 +582,7 @@ export const VENDOR_USERS_SEED: Record<string, VendorUser> = {
   },
   "intake@abilitybridge-at.com": {
     email: "intake@abilitybridge-at.com",
-    password: "demo1234",
+    password: "",
     name: "Riley Park",
     credentials: "ATP · RESNA-credentialed",
     vendorOrgId: "vendor-abilitybridge",
@@ -586,7 +592,7 @@ export const VENDOR_USERS_SEED: Record<string, VendorUser> = {
   },
   "training@cornerstoneworkforce.org": {
     email: "training@cornerstoneworkforce.org",
-    password: "demo1234",
+    password: "",
     name: "Morgan Diaz",
     credentials: "ETPL-listed · M.Ed.",
     vendorOrgId: "vendor-cornerstone",
@@ -597,7 +603,7 @@ export const VENDOR_USERS_SEED: Record<string, VendorUser> = {
   // Neutral pathwayspro.app demo vendors per spec
   "vendor.atprovider@pathwayspro.app": {
     email: "vendor.atprovider@pathwayspro.app",
-    password: "VendorDemo1!",
+    password: "",
     name: "Quinn Chen",
     credentials: "ATP · RESNA-credentialed",
     vendorOrgId: "vendor-pathwayat",
@@ -607,7 +613,7 @@ export const VENDOR_USERS_SEED: Record<string, VendorUser> = {
   },
   "vendor.training@pathwayspro.app": {
     email: "vendor.training@pathwayspro.app",
-    password: "VendorDemo2!",
+    password: "",
     name: "Devon Williams",
     credentials: "ETPL · M.Ed.",
     vendorOrgId: "vendor-futureskills",
@@ -617,7 +623,7 @@ export const VENDOR_USERS_SEED: Record<string, VendorUser> = {
   },
   "vendor.accessibility@pathwayspro.app": {
     email: "vendor.accessibility@pathwayspro.app",
-    password: "VendorDemo3!",
+    password: "",
     name: "Skyler Ortiz",
     credentials: "CPACC · IAAP",
     vendorOrgId: "vendor-inclusiveaccess",
@@ -808,10 +814,16 @@ export function nextCaseId(): string {
 export interface SignupInput {
   firstName: string;
   lastName: string;
-  email: string;
-  password: string;
+  email?: string;
+  password?: string;
   dob: string;
   goal?: string;
+  claimNumber?: string;
+  caseKind?: ClientUser["caseKind"];
+  forensicSubtype?: ClientUser["forensicSubtype"];
+  emailClient?: boolean;
+  counselorEmail?: string;
+  counselorName?: string;
 }
 
 export type SignupResult =
@@ -822,34 +834,45 @@ export type SignupResult =
 // them in the localStorage signup roster. Returns the new user on
 // success or a validation error message.
 export function registerClient(input: SignupInput): SignupResult {
-  const email = input.email.toLowerCase().trim();
+  const contactEmail = input.email?.toLowerCase().trim() ?? "";
   const first = input.firstName.trim();
   const last = input.lastName.trim();
+  const emailClient = input.emailClient === true;
   if (!first || !last) return { ok: false, error: "First and last name are required." };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-    return { ok: false, error: "Enter a valid email address." };
-  if (input.password.length < 6)
+  if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail))
+    return { ok: false, error: "Enter a valid email address, or leave it blank." };
+  if (emailClient && !contactEmail)
+    return { ok: false, error: "Add an email address before choosing to email the client." };
+  if (contactEmail && (input.password ?? "").length < 6)
     return { ok: false, error: "Password must be at least 6 characters." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.dob))
     return { ok: false, error: "Enter date of birth as YYYY-MM-DD." };
-  if (getAllClients()[email])
+  if (contactEmail && getAllClients()[contactEmail])
     return { ok: false, error: "An account with this email already exists." };
+  if (input.caseKind === "forensic" && !input.forensicSubtype)
+    return { ok: false, error: "Choose the forensic case type." };
 
+  const caseId = nextCaseId();
+  const email = contactEmail || `no-email.${caseId.toLowerCase()}@cases.local`;
   const newClient: ClientUser = {
     email,
-    password: input.password,
+    contactEmail: contactEmail || undefined,
+    password: contactEmail ? (input.password as string) : "",
     name: `${first} ${last}`,
     dob: input.dob,
-    caseId: nextCaseId(),
-    // New signups default to Candace's caseload in the demo. In
-    // production a counselor would claim or be auto-assigned.
-    counselorEmail: "candace.metcalf@pathwayspro.app",
-    counselorName: "Candace Metcalf, CRC",
+    caseId,
+    counselorEmail: input.counselorEmail || "candace.metcalf@pathwayspro.app",
+    counselorName: input.counselorName || "Candace Metcalf, CRC",
     goal: input.goal?.trim() || "To be determined with counselor",
     status: "Intake",
     progress: 0,
     role: "client",
     nextAppt: "TBD — schedule with counselor",
+    claimNumber: input.claimNumber?.trim() || undefined,
+    caseKind: input.caseKind,
+    forensicSubtype: input.caseKind === "forensic" ? input.forensicSubtype : undefined,
+    emailClient,
+    emailStatus: emailClient ? "opted-in-not-sent" : "not-requested",
   };
 
   const signups = loadSignups();
@@ -914,7 +937,7 @@ function lastName(fullName: string): string {
 export const PARTNER_USERS_SEED: Record<string, EmploymentPartnerUser> = {
   "jana.weber@northbranchcafe.com": {
     email: "jana.weber@northbranchcafe.com",
-    password: "demo1234",
+    password: "",
     name: "Jana Weber",
     title: "Owner / Hiring Manager",
     partnerOrgId: "partner-northbranch",
@@ -925,7 +948,7 @@ export const PARTNER_USERS_SEED: Record<string, EmploymentPartnerUser> = {
   },
   "outreach@chicagolibraries.org": {
     email: "outreach@chicagolibraries.org",
-    password: "demo1234",
+    password: "",
     name: "Reggie Park",
     title: "Workforce Development Coordinator",
     partnerOrgId: "partner-cpl-outreach",
@@ -937,7 +960,7 @@ export const PARTNER_USERS_SEED: Record<string, EmploymentPartnerUser> = {
   // Neutral pathwayspro.app demo employment partners per spec
   "partner.community@pathwayspro.app": {
     email: "partner.community@pathwayspro.app",
-    password: "PartnerDemo1!",
+    password: "",
     name: "Casey Lin",
     title: "Owner / Hiring Manager",
     partnerOrgId: "partner-communityco",
@@ -948,7 +971,7 @@ export const PARTNER_USERS_SEED: Record<string, EmploymentPartnerUser> = {
   },
   "partner.supported@pathwayspro.app": {
     email: "partner.supported@pathwayspro.app",
-    password: "PartnerDemo2!",
+    password: "",
     name: "Reese Patel",
     title: "Supported Employment Director",
     partnerOrgId: "partner-brightside",
@@ -959,7 +982,7 @@ export const PARTNER_USERS_SEED: Record<string, EmploymentPartnerUser> = {
   },
   "partner.internships@pathwayspro.app": {
     email: "partner.internships@pathwayspro.app",
-    password: "PartnerDemo3!",
+    password: "",
     name: "Jordan Reyes",
     title: "Internship Programs Lead",
     partnerOrgId: "partner-launchnetwork",

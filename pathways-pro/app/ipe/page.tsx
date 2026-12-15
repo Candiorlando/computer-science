@@ -1,14 +1,16 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { loadSession } from "@/lib/session";
 import {
-  CLIENTS,
+  findClientByCaseId,
+  getCounselorClients,
   type AnyUser,
   type ClientUser,
   type CounselorUser,
 } from "@/lib/users";
+import { loginPath } from "@/lib/client-auth";
 import {
   emptyIPE,
   loadIPE,
@@ -36,13 +38,13 @@ function IPEPageInner() {
   useEffect(() => {
     setMounted(true);
     const s = loadSession();
-    if (!s) router.replace("/");
+    if (!s) router.replace(loginPath(window.location.pathname + window.location.search));
     else setUser(s);
   }, [router]);
 
   if (!mounted || !user) return null;
   if (user.role === "counselor")
-    return <CounselorView user={user} caseIdParam={search.get("case")} />;
+    return <CounselorView user={user} caseIdParam={search.get("case") ?? search.get("caseId")} />;
   return <ClientView user={user as ClientUser} />;
 }
 
@@ -57,19 +59,23 @@ function CounselorView({
   caseIdParam: string | null;
 }) {
   const router = useRouter();
-  const clients = user.clientKeys
-    .map((k) => CLIENTS[k])
-    .filter((c): c is ClientUser => Boolean(c));
+  const clients = getCounselorClients(user);
+  const requested = caseIdParam ? findClientByCaseId(caseIdParam) ?? clients.find((c) => c.caseId === caseIdParam) : undefined;
 
-  const [selectedCaseId, setSelectedCaseId] = useState<string | null>(
-    caseIdParam,
-  );
-  const selectedClient = useMemo(
-    () => clients.find((c) => c.caseId === selectedCaseId),
-    [clients, selectedCaseId],
-  );
+  const [pickedCaseId, setPickedCaseId] = useState<string | null>(null);
+  const selectedClient = requested ?? clients.find((c) => c.caseId === pickedCaseId);
 
-  if (!selectedCaseId || !selectedClient) {
+  if (caseIdParam && !requested) {
+    return (
+      <div className="space-y-3">
+        <h1 className="text-3xl">Case not found</h1>
+        <p className="text-sm text-ink/70">No client record matches {caseIdParam}. The builder did not open a different client.</p>
+        <button type="button" className="text-sm text-emerald-800 underline" onClick={() => router.replace("/ipe")}>Choose another case</button>
+      </div>
+    );
+  }
+
+  if (!selectedClient) {
     return (
       <div className="space-y-6">
         <header>
@@ -93,7 +99,7 @@ function CounselorView({
             return (
               <button
                 key={c.email}
-                onClick={() => setSelectedCaseId(c.caseId)}
+                onClick={() => setPickedCaseId(c.caseId)}
                 className="text-left border border-ink/15 rounded-lg p-4 bg-cream hover:border-accent transition"
               >
                 <div className="flex items-baseline justify-between gap-2">
@@ -121,7 +127,7 @@ function CounselorView({
       counselor={user}
       client={selectedClient}
       onBack={() => {
-        setSelectedCaseId(null);
+        setPickedCaseId(null);
         router.replace("/ipe");
       }}
     />

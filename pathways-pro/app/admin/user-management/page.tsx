@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Clock,
 } from "lucide-react";
+import { useRequireSession } from "@/lib/use-require-session";
 import { ROLE_LABELS, type AccessRequest } from "@/lib/rbac";
 import type { Role } from "@/lib/users";
 
@@ -65,6 +66,8 @@ const ALL_ROLES: Role[] = [
 ];
 
 export default function UserManagementPage() {
+  const ready = useRequireSession();
+  if (!ready) return null;
   return (
     <div className="space-y-8">
       {/* Page header */}

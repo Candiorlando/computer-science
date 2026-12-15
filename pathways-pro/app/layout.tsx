@@ -10,9 +10,13 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Pathways Pro — Rehabilitation, Unified",
+  title: {
+    default: "Pathways Pro — Rehabilitation, Unified",
+    template: "%s · Pathways Pro",
+  },
   description:
     "Pathways Pro is a digital ecosystem that brings together counselors, clients, businesses, and partners into a single rehabilitation platform — driving competitive integrated employment, inclusive hiring, and ADA compliance.",
+  alternates: { canonical: "/" },
   openGraph: {
     title: "Pathways Pro — Rehabilitation, Unified",
     description:
@@ -35,6 +39,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={inter.variable}>
       <body className="min-h-screen font-sans">
+        <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:px-3 focus:py-2 focus:rounded-md">
+          Skip to content
+        </a>
         <AppShell>{children}</AppShell>
       </body>
     </html>

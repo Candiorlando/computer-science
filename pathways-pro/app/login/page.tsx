@@ -16,7 +16,8 @@ import {
   Play,
   Monitor,
 } from "lucide-react";
-import { authenticate, type Role } from "@/lib/users";
+import type { Role } from "@/lib/users";
+import { safeNext, signInDemo, signInWithPassword } from "@/lib/client-auth";
 import { saveMode, saveSession } from "@/lib/session";
 import {
   REQUESTABLE_ROLES,
@@ -41,11 +42,11 @@ export default function LoginPage() {
           >
             Pathways Pro
           </Link>
-          <p className="text-sm text-ink/60 mt-1">
+          <h1 className="text-sm text-ink/60 mt-1 font-normal">
             {view === "login"
               ? "Sign in to your account"
               : "Request platform access"}
-          </p>
+          </h1>
         </div>
 
         {/* Auth card */}
@@ -148,39 +149,22 @@ function LoginForm() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setLoading(true);
-
-    // Try all roles — the universal gateway doesn't ask for role
-    const roles: Role[] = [
-      "counselor",
-      "client",
-      "business",
-      "vendor",
-      "partner",
-    ];
-    let foundUser = null;
-    for (const role of roles) {
-      const u = authenticate(email, password, role);
-      if (u) {
-        foundUser = u;
-        break;
-      }
-    }
-
+    const foundUser = await signInWithPassword(email, password);
     if (!foundUser) {
       setLoading(false);
       setError("Invalid email or password.");
       return;
     }
-
     saveSession(foundUser);
     if (foundUser.role === "counselor" || foundUser.role === "client") {
       saveMode(foundUser.role);
     }
-    router.push(dashboardRoute(foundUser));
+    const next = safeNext(new URLSearchParams(window.location.search).get("next"));
+    router.push(next ?? dashboardRoute(foundUser));
   }
 
   return (
@@ -389,22 +373,21 @@ function DemoModeCard() {
 
   const persona = DEMO_PERSONAS[selectedIndex];
 
-  function handleLaunch() {
+  async function handleLaunch() {
     setError("");
     setLoading(true);
-
-    const user = authenticate(persona.email, persona.password, persona.authRole);
+    const user = await signInDemo(persona.email);
     if (!user) {
       setLoading(false);
       setError("Demo account could not be loaded. Please try again.");
       return;
     }
-
     saveSession(user);
     if (user.role === "counselor" || user.role === "client") {
       saveMode(user.role);
     }
-    router.push(dashboardRoute(user));
+    const next = safeNext(new URLSearchParams(window.location.search).get("next"));
+    router.push(next ?? dashboardRoute(user));
   }
 
   return (

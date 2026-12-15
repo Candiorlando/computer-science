@@ -64,7 +64,7 @@ function CaseFileInner() {
 
   useEffect(() => {
     const s = loadSession();
-    if (!s) return router.replace("/");
+    if (!s) return router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     if (s.role !== "counselor") return router.replace("/portal");
     setUser(s);
     recordCaseOpen(s.email, caseId);
@@ -100,7 +100,12 @@ function CaseFileInner() {
           ← Caseload
         </Link>
         <div className="flex items-baseline justify-between gap-3 flex-wrap mt-1">
-          <h1 className="text-3xl font-semibold">{client.name}</h1>
+          <div>
+            <h1 className="text-3xl font-semibold">{client.name}</h1>
+            {client.caseKind === "forensic" && client.claimNumber ? (
+              <p className="text-lg font-semibold mt-1">Case number {client.claimNumber}</p>
+            ) : null}
+          </div>
           <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-semibold bg-emerald-100 text-emerald-900">
             {client.status}
           </span>

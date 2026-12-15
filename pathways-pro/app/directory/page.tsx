@@ -64,10 +64,13 @@ export default function DirectoryPage() {
       <div className="space-y-3">
         <div className="relative max-w-lg">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink/40" />
+          <label htmlFor="directory-search" className="sr-only">Search the provider directory</label>
           <input
+            id="directory-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by name, credential, specialty, or location…"
+            aria-label="Search the provider directory"
             className="w-full border border-ink/20 rounded-md pl-9 pr-3 py-2.5 text-sm"
           />
         </div>
