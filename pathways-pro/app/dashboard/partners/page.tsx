@@ -35,9 +35,12 @@ export default function CounselorPartnersIndex() {
         <p className="text-xs uppercase tracking-widest text-ink/55 mb-1">
           Employment Partners
         </p>
-        <h1 className="text-3xl font-semibold">
-          Local businesses, nonprofits, and community partners
-        </h1>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <h1 className="text-3xl font-semibold">
+            Local businesses, nonprofits, and community partners
+          </h1>
+          <Link href="/dashboard/partners/new" className="grad-tealblue text-white text-sm font-semibold px-4 py-2 rounded-md">Add employment partner</Link>
+        </div>
         <p className="text-ink/65 text-sm mt-1 prose-narrow">
           Each partner has its own case file with opportunities, Customized
           Employment engagements, placements, accommodation inquiries, and

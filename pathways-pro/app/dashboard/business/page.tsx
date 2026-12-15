@@ -170,11 +170,14 @@ export default function CounselorBusinessView() {
       {/* All business clients on file */}
       <section>
         <div className="flex items-baseline justify-between gap-3 flex-wrap mb-3">
-          <h2 className="text-2xl">All business clients on file</h2>
-          <p className="text-xs text-ink/55">
-            {data.orgRollup.length} organization
-            {data.orgRollup.length === 1 ? "" : "s"}
-          </p>
+          <div>
+            <h2 className="text-2xl">All business clients on file</h2>
+            <p className="text-xs text-ink/55">
+              {data.orgRollup.length} organization
+              {data.orgRollup.length === 1 ? "" : "s"}
+            </p>
+          </div>
+          <Link href="/dashboard/business/new" className="grad-tealblue text-white text-sm font-semibold px-4 py-2 rounded-md">Add business client</Link>
         </div>
         <p className="text-sm text-ink/65 mb-3">
           Tap any client to open their case file. While you&apos;re on a call

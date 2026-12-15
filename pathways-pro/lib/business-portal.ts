@@ -20,6 +20,12 @@ export interface BusinessOrg {
   primaryContact?: string;
   status: "prospect" | "onboarding" | "active" | "suspended";
   createdAt: string;
+  phone?: string;
+  email?: string;
+  website?: string;
+  street?: string;
+  notes?: string;
+  contractInfo?: string;
 }
 
 export interface VendorOrg {
@@ -33,6 +39,14 @@ export interface VendorOrg {
   status: "prospect" | "onboarding" | "approved" | "suspended";
   approvedAt?: string;
   createdAt: string;
+  primaryContact?: string;
+  phone?: string;
+  email?: string;
+  website?: string;
+  street?: string;
+  notes?: string;
+  serviceCategories?: string;
+  rateNotes?: string;
 }
 
 const BUSINESS_ORG_KEY = "pathways-pro:business-orgs-v1";
