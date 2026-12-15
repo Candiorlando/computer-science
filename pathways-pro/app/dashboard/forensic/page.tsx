@@ -190,6 +190,7 @@ export default function ForensicPracticePage() {
           </label>
           <button type="submit" className="text-sm underline text-emerald-800">Open</button>
         </form>
+        <p className="mt-2"><a className="text-sm text-emerald-800 underline" href="/dashboard/forensic/research">PathwaysPro Occupational Research</a></p>
       </header>
 
       {/* Three pillars */}

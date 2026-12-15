@@ -214,9 +214,10 @@ export function HypoFilterGenerator() {
               and County Business Patterns.
             </p>
           </div>
-          <button type="button" className="text-sm text-emerald-700 hover:underline" onClick={useDemoCase}>
+            <button type="button" className="text-sm text-emerald-700 hover:underline" onClick={useDemoCase}>
             Load demo case VR-DEMO-0002
           </button>
+            <a className="text-sm text-emerald-700 hover:underline" href={`/case/${profile.caseId}/research`}>Occupational research</a>
         </div>
         {notice ? <p className="text-sm text-emerald-800">{notice}</p> : null}
 

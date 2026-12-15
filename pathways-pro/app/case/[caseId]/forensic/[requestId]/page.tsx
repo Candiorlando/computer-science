@@ -10,6 +10,7 @@ import { findClientByCaseId, type CounselorUser } from "@/lib/users";
 import { loadServiceRequests } from "@/lib/service-requests";
 import { getService } from "@/lib/service-catalog";
 import { formatReference, type SourceRecord } from "@/lib/live-data/source";
+import { loadSavedResearch } from "@/lib/occupational-research";
 import { blankFacts, type TestimonyFacts } from "@/lib/testimony-script";
 import {
   buildRule26Draft,
@@ -318,6 +319,19 @@ export default function ForensicWorkspacePage() {
       <section className="saas-card space-y-3">
         <h2 className="text-xl font-semibold">Rule 26 report</h2>
         {open.length ? <p className="text-sm text-amber-800">Warning: {open.length} required standard items are incomplete. The report stays a draft until you sign.</p> : null}
+        <button
+          type="button"
+          className="no-print text-sm underline"
+          disabled={workspace.signed}
+          onClick={() => {
+            if (workspace.signed) return;
+            const latest = loadSavedResearch(caseId)[0];
+            if (!latest) return;
+            update({ ...workspace, draft: `${workspace.draft || draft.text}\n\n${latest.text}` });
+          }}
+        >
+          Include saved occupational research
+        </button>
         <textarea
           readOnly={workspace.signed}
           value={workspace.draft || draft.text}
