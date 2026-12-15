@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { TestimonyScriptPanel } from "@/components/TestimonyScript";
+import { caseAccess } from "@/lib/counselor-cases";
 import { loadSession } from "@/lib/session";
-import { findClientByCaseId } from "@/lib/users";
+import { findClientByCaseId, type CounselorUser } from "@/lib/users";
 import { loadServiceRequests } from "@/lib/service-requests";
 import { getService } from "@/lib/service-catalog";
 import { formatReference, type SourceRecord } from "@/lib/live-data/source";
+import { blankFacts, type TestimonyFacts } from "@/lib/testimony-script";
 import {
   buildRule26Draft,
   CAPACITY_ELEMENTS,
@@ -20,8 +23,11 @@ import {
   isForensicServiceId,
   JURISDICTIONS,
   ONET_LITIGATION_NOTE,
+  summarizeWagePull,
+  wageRequestForCase,
   type CheckState,
   type ContactRow,
+  type ForensicServiceId,
   type ForensicWorkspace,
   type JurisdictionId,
   type OpposingRow,
@@ -62,6 +68,7 @@ export default function ForensicWorkspacePage() {
   const caseId = String(params.caseId);
   const requestId = String(params.requestId);
   const [ready, setReady] = useState(false);
+  const [user, setUser] = useState<CounselorUser | null>(null);
   const [workspace, setWorkspace] = useState<ForensicWorkspace>(emptyWorkspace);
   const [wageStatus, setWageStatus] = useState("");
   const [wageReferences, setWageReferences] = useState<{ id: string; text: string }[]>([]);
@@ -72,6 +79,11 @@ export default function ForensicWorkspacePage() {
       router.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
       return;
     }
+    if (session.role !== "counselor") {
+      router.replace("/portal");
+      return;
+    }
+    setUser(session);
     setWorkspace(loadWorkspace(requestId));
     setReady(true);
   }, [requestId, router]);
@@ -97,38 +109,57 @@ export default function ForensicWorkspacePage() {
 
   async function pullWages() {
     if (!client) return;
-    setWageStatus("Requesting BLS OEWS…");
+    const saved = savedCasePlace(caseId);
+    const place = client.location?.state && client.location.zip ? client.location : saved;
+    const requestBody = wageRequestForCase({
+      state: place?.state,
+      zip: place?.zip,
+      city: place?.city,
+      street: place?.street,
+      county: place?.county,
+      texts: [workspace.workHistory, workspace.tsaDots, workspace.earnings, ...(saved?.dots ?? [])],
+    });
+    if (!requestBody.ok) {
+      setWageStatus(requestBody.message);
+      return;
+    }
+    setWageStatus("Requesting BLS OEWS for the occupations and place on this case…");
     const response = await fetch("/api/labor-market", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        zip: client.location?.zip ?? "60601",
-        city: "Chicago",
-        state: "IL",
-        stateFips: "17",
-        cbsa: "16980",
-        areaName: "Chicago-Naperville-Elgin, IL-IN",
-        socs: ["41-2011.00"],
-        dots: [],
-        refresh: true,
-      }),
+      body: JSON.stringify(requestBody.body),
     });
     const payload = await response.json();
     if (!response.ok) {
       setWageStatus(payload.error || "OEWS request failed.");
       return;
     }
-    const employment = payload.national?.bySoc?.["41-2011.00"]?.employment;
     setWageReferences(((payload.references ?? []) as SourceRecord[]).slice(0, 8).map((source) => ({
       id: source.id,
       text: formatReference(source),
     })));
-    setWageStatus(employment?.value == null
-      ? "OEWS employment was not available."
-      : `National OEWS employment ${Number(employment.value).toLocaleString("en-US")} (${employment.source?.origin}, ${employment.source?.referencePeriod}).`);
+    setWageStatus(summarizeWagePull(payload, requestBody.socs));
   }
 
-  if (!ready) return null;
+  if (!ready || !user) return null;
+  const access = caseAccess(user, caseId);
+  if (!client || access === "missing") {
+    return (
+      <div className="space-y-3">
+        <Link href="/caseload" className="text-sm text-emerald-700 hover:underline">← Caseload</Link>
+        <h1 className="text-2xl">Case not found</h1>
+      </div>
+    );
+  }
+  if (access === "denied" || (request && request.subjectCaseId !== caseId)) {
+    return (
+      <div className="space-y-3">
+        <Link href="/caseload" className="text-sm text-emerald-700 hover:underline">← Caseload</Link>
+        <h1 className="text-2xl">Case not permitted</h1>
+        <p className="text-sm text-ink/70">{caseId} is not open to this signed-in user.</p>
+      </div>
+    );
+  }
   if (!request || !isForensicServiceId(serviceId)) {
     return (
       <div className="space-y-3">
@@ -281,11 +312,23 @@ export default function ForensicWorkspacePage() {
         <button type="button" className="no-print border border-ink/20 rounded-md px-3 py-2 text-sm" onClick={() => window.print()}>Print / Save as PDF</button>
       </section>
 
+      <TestimonyScriptPanel caseId={caseId} requestId={requestId} kind={serviceId} facts={testimonyFacts(serviceId, caseId, client.name, user, workspace, draft.text, wageStatus, wageReferences, open.map((item) => item.text))} />
+      <p className="text-sm"><Link className="underline text-emerald-800" href={`/case/${caseId}/testimony`}>SSA hearing testimony script</Link></p>
+
       <section className="saas-card space-y-3">
         <h2 className="text-xl font-semibold">Rule 26 report</h2>
         {open.length ? <p className="text-sm text-amber-800">Warning: {open.length} required standard items are incomplete. The report stays a draft until you sign.</p> : null}
-        <textarea value={workspace.draft || draft.text} onChange={(event) => update({ ...workspace, draft: event.target.value, signed: false, signature: "" })} rows={14} className="w-full border border-ink/15 rounded-md px-3 py-2 text-sm" />
-        <p className="text-xs text-ink/60">Editable draft. Signing locks this text.</p>
+        <textarea
+          readOnly={workspace.signed}
+          value={workspace.draft || draft.text}
+          onChange={(event) => {
+            if (workspace.signed) return;
+            update({ ...workspace, draft: event.target.value });
+          }}
+          rows={14}
+          className="w-full border border-ink/15 rounded-md px-3 py-2 text-sm"
+        />
+        <p className="text-xs text-ink/60">{workspace.signed ? "The signed report is locked." : "Editable draft. Signing locks this text."}</p>
         {workspace.signed ? <p className="text-sm">Signed by {workspace.signature}.</p> : (
           <button
             type="button"
@@ -336,6 +379,53 @@ function OpposingEditor({ row, onChange }: { row: OpposingRow; onChange: (row: O
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={row.joiner} onChange={(event) => onChange({ ...row, joiner: event.target.checked })} /> Flag ipse dixit under GE v. Joiner</label>
     </div>
   );
+}
+
+function savedCasePlace(caseId: string): { state?: string; zip?: string; city?: string; street?: string; county?: string; dots: string[] } | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const all = JSON.parse(window.localStorage.getItem("pathways-pro:hypo-filters-v1") || "{}") as Record<string, { profile?: { location?: { state?: string; zip?: string; city?: string; street?: string; county?: string }; pastWork?: { dot?: string }[] } }[]>;
+    const profile = all[caseId]?.[0]?.profile;
+    if (!profile?.location?.state || !profile.location.zip) return null;
+    return {
+      ...profile.location,
+      dots: (profile.pastWork ?? []).map((work) => work.dot ?? "").filter(Boolean),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function testimonyFacts(
+  serviceId: ForensicServiceId,
+  caseId: string,
+  clientName: string,
+  user: CounselorUser,
+  workspace: ForensicWorkspace,
+  reportText: string,
+  wageStatus: string,
+  wageReferences: { text: string }[],
+  incomplete: string[],
+): TestimonyFacts {
+  const facts = blankFacts(serviceId, caseId);
+  facts.clientName = clientName;
+  facts.expertName = user.name;
+  facts.credentials = user.credentials;
+  facts.priorTestimony = workspace.testimonyLog;
+  facts.compensation = workspace.compensation;
+  facts.reportSigned = workspace.signed;
+  facts.reportText = workspace.draft || reportText;
+  facts.records = workspace.records.map((row) => [row.type, row.date, row.source, row.page, row.notes].filter(Boolean).join(", ")).filter(Boolean);
+  facts.dataPulls = wageStatus ? [wageStatus] : [];
+  facts.references = wageReferences.map((row) => row.text);
+  facts.workHistory = workspace.workHistory;
+  facts.earnings = workspace.earnings;
+  facts.rfc = workspace.rfc;
+  facts.capacityModel = workspace.capacityModel;
+  facts.jurisdictionNote = fryeNote(workspace.jurisdiction);
+  facts.incompleteStandards = incomplete;
+  facts.opposing = workspace.opposing.map((row) => [row.quote, row.page, row.joiner ? "Joiner flag" : ""].filter(Boolean).join(" — ")).filter(Boolean);
+  return facts;
 }
 
 function blankContact(): ContactRow {

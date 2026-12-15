@@ -145,6 +145,7 @@ const REFERENCES: { label: string; href: string }[] = [
 export default function ForensicPracticePage() {
   const router = useRouter();
   const [user, setUser] = useState<CounselorUser | null>(null);
+  const [testimonyCase, setTestimonyCase] = useState("VR-DEMO-0002");
 
   useEffect(() => {
     const s = loadSession();
@@ -183,6 +184,12 @@ export default function ForensicPracticePage() {
           and meets American Board of Vocational Experts standards.
         </p>
         <p className="text-sm text-ink/70 mt-2 max-w-3xl">{ONET_LITIGATION_NOTE}</p>
+        <form className="mt-3 flex flex-wrap gap-2 items-center" action={`/case/${encodeURIComponent(testimonyCase.trim() || "VR-DEMO-0002")}/testimony`}>
+          <label className="text-sm">Testimony script for case
+            <input value={testimonyCase} onChange={(event) => setTestimonyCase(event.target.value)} className="ml-2 border border-ink/15 rounded-md px-2 py-1" />
+          </label>
+          <button type="submit" className="text-sm underline text-emerald-800">Open</button>
+        </form>
       </header>
 
       {/* Three pillars */}

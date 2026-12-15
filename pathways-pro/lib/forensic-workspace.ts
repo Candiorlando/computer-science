@@ -1,6 +1,7 @@
 // Litigation forensic services. Standards, business-day due dates, and the
 // Rule 26 draft. A new standard is one entry in FORENSIC_SERVICES.
 
+import { primarySoc, STATE_FIPS } from "./labor-market";
 import { formatReferences, makeSource, staticFilterSources, type SourceRecord } from "./live-data/source";
 
 export type Authority = {
@@ -327,3 +328,77 @@ export function fryeNote(jurisdiction: JurisdictionId): string {
 }
 
 export const ONET_LITIGATION_NOTE = "O*NET is fine for a litigation crosswalk. It is not used for an SSA disability determination (EM-21065 REV 2).";
+
+const DOT_CODE = /\d{3}\.\d{3}-\d{3}/g;
+const SOC_CODE = /\d{2}-\d{4}(?:\.\d{2})?/g;
+
+export function wageRequestForCase(input: {
+  state?: string;
+  zip?: string;
+  city?: string;
+  street?: string;
+  county?: string;
+  texts: string[];
+}):
+  | { ok: true; socs: string[]; dots: string[]; body: { street: string; zip: string; city: string; state: string; stateFips: string; cbsa: string; areaName: string; socs: string[]; dots: string[]; refresh: true } }
+  | { ok: false; message: string } {
+  const state = (input.state ?? "").trim().toUpperCase();
+  const zip = (input.zip ?? "").trim();
+  const stateFips = STATE_FIPS[state];
+  if (!stateFips || !zip) {
+    return { ok: false, message: "This case has no state and ZIP, so OEWS was not requested." };
+  }
+  const blob = input.texts.join("\n");
+  const dots = [...new Set(blob.match(DOT_CODE) ?? [])];
+  const written = blob.match(SOC_CODE) ?? [];
+  const fromDots = dots.map((dot) => primarySoc(dot)?.soc).filter((soc): soc is string => Boolean(soc));
+  const socs = [...new Set([...fromDots, ...written])].slice(0, 12);
+  if (!socs.length) {
+    return { ok: false, message: "Enter this case's DOT codes or SOC codes before requesting OEWS. No occupation was assumed." };
+  }
+  const place = [input.city?.trim(), state].filter(Boolean).join(", ");
+  return {
+    ok: true,
+    socs,
+    dots,
+    body: {
+      street: input.street?.trim() ?? "",
+      zip,
+      city: input.city?.trim() ?? "",
+      state,
+      stateFips,
+      cbsa: "",
+      areaName: input.county?.trim() ? `${input.county.trim()} County, ${place}` : place,
+      socs,
+      dots,
+      refresh: true,
+    },
+  };
+}
+
+type WagePoint = { value?: number | null; source?: { origin?: string; referencePeriod?: string | null } };
+
+export function summarizeWagePull(
+  payload: {
+    national?: { bySoc?: Record<string, { employment?: WagePoint; median?: WagePoint }> } | null;
+    state?: { bySoc?: Record<string, { employment?: WagePoint; median?: WagePoint }> } | null;
+    metropolitan?: { bySoc?: Record<string, { employment?: WagePoint; median?: WagePoint }> } | null;
+  },
+  socs: string[],
+): string {
+  const lines = socs.map((soc) => {
+    const parts = (["national", "state", "metropolitan"] as const).map((area) => {
+      const slice = payload[area]?.bySoc?.[soc];
+      if (!slice) return "";
+      const bits: string[] = [];
+      if (slice.median?.value != null) bits.push(`median annual wage ${Number(slice.median.value).toLocaleString("en-US")}`);
+      if (slice.employment?.value != null) bits.push(`employment ${Number(slice.employment.value).toLocaleString("en-US")}`);
+      if (!bits.length) return `${area}: not published`;
+      const source = slice.median?.source ?? slice.employment?.source;
+      return `${area}: ${bits.join(", ")} (${source?.origin ?? "source not stated"}${source?.referencePeriod ? `, ${source.referencePeriod}` : ""})`;
+    }).filter(Boolean);
+    return parts.length ? `${soc} — ${parts.join("; ")}.` : `${soc} — no OEWS figures returned.`;
+  });
+  if (!payload.metropolitan) lines.push("No metropolitan area code is stored on this case, so a metro wage was not requested.");
+  return lines.join(" ");
+}

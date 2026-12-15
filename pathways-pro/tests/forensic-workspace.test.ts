@@ -9,6 +9,7 @@ import {
   FORENSIC_BUSINESS_DAYS,
   FORENSIC_STANDARDS,
   incompleteStandards,
+  wageRequestForCase,
 } from "../lib/forensic-workspace";
 
 test("the six litigation services use Candi's names, prices, and turnaround", () => {
@@ -54,6 +55,23 @@ test("an unsigned report warns while a standard is open and cites the sources", 
   assert.match(draft.text, /not signed/i);
   workspace.checks = Object.fromEntries(FORENSIC_STANDARDS["forensic-vocational-evaluation"].map((item) => [item.id, { done: true, notes: "", evidence: "" }]));
   assert.equal(incompleteStandards("forensic-vocational-evaluation", workspace).length, 0);
+});
+
+test("OEWS wages use the case place and occupations", () => {
+  const missing = wageRequestForCase({ texts: ["211.462-010"] });
+  assert.equal(missing.ok, false);
+  if (!missing.ok) assert.match(missing.message, /no state and ZIP/i);
+  const wages = wageRequestForCase({ state: "TX", zip: "78701", city: "Austin", texts: ["211.462-010"] });
+  assert.equal(wages.ok, true);
+  if (wages.ok) {
+    assert.equal(wages.body.state, "TX");
+    assert.equal(wages.body.zip, "78701");
+    assert.equal(wages.body.cbsa, "");
+    assert.ok(wages.socs.some((soc) => soc.startsWith("41-2011")));
+    assert.equal(wages.body.socs.includes("41-2011.00") || wages.socs.some((soc) => soc.startsWith("41-2011")), true);
+  }
+  const empty = wageRequestForCase({ state: "IL", zip: "60601", city: "Chicago", texts: ["no codes"] });
+  assert.equal(empty.ok, false);
 });
 
 test("WRAT records scores and the FCE records measured results", () => {

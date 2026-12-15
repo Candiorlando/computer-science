@@ -139,6 +139,12 @@ function CaseFileInner() {
           >
             Open Hypo Filter
           </Link>
+          <Link
+            href={`/case/${caseId}/testimony`}
+            className="border border-ink/20 text-sm font-semibold px-4 py-2 rounded-md"
+          >
+            Testimony script
+          </Link>
         </div>
         <dl className="mt-3 text-sm text-ink/70 grid sm:grid-cols-2 gap-x-4 gap-y-1">
           {client.caseKind ? <div>Case type: {client.caseKind === "forensic" ? `Forensic${client.goal ? ` · ${client.goal}` : ""}` : "Vocational rehabilitation"}</div> : null}
