@@ -15,6 +15,7 @@ import { toolsForCounselorRole } from "@/lib/assessment-tools";
 import { getService, formatPrice, effectivePrice } from "@/lib/service-catalog";
 import { loadServiceRequests } from "@/lib/service-requests";
 import { HypoFilterGenerator } from "@/components/HypoFilterGenerator";
+import { ONET_LITIGATION_NOTE } from "@/lib/forensic-workspace";
 
 interface ForensicService {
   catalogId: string; // matches lib/service-catalog.ts id
@@ -181,6 +182,7 @@ export default function ForensicPracticePage() {
           and the impact of injury so the opinion holds up under Daubert/Frye
           and meets American Board of Vocational Experts standards.
         </p>
+        <p className="text-sm text-ink/70 mt-2 max-w-3xl">{ONET_LITIGATION_NOTE}</p>
       </header>
 
       {/* Three pillars */}

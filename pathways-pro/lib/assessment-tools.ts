@@ -705,7 +705,13 @@ export const ASSESSMENT_TOOLS: AssessmentTool[] = [
     serviceIds: ["forensic-vocational-evaluation", "labor-market-analysis"],
     audiences: ["counselor", "business", "partner", "vendor"],
     counselorRoles: ["forensic", "job-development"],
-    items: readinessItems("flmr"),
+    items: [
+      { id: "flmr-1", prompt: "Occupations within residual capacity, with SOC codes.", kind: "text" },
+      { id: "flmr-2", prompt: "Geography and commuting radius, and why that radius fits the record.", kind: "text" },
+      { id: "flmr-3", prompt: "BLS OEWS and QCEW figures relied on, with the retrieval date.", kind: "text" },
+      { id: "flmr-4", prompt: "ORS physical-demand check for the cited occupations.", kind: "text" },
+      { id: "flmr-5", prompt: "Survey date range and what a second expert would need to reconstruct the finding.", kind: "text" },
+    ],
     aiInterpretationTemplate: "Provide an LMA narrative grounded in BLS data with methodology notes. Make findings Rule 26 disclosure-ready.",
   },
   {
@@ -739,7 +745,15 @@ export const ASSESSMENT_TOOLS: AssessmentTool[] = [
     serviceIds: ["earning-capacity-assessment", "return-to-work-planning"],
     audiences: ["counselor", "business", "partner", "vendor"],
     counselorRoles: ["return-to-work", "forensic"],
-    items: functionalChecklist("fci"),
+    items: [
+      { id: "fci-1", prompt: "FCE source: evaluator, date, and report citation. This tool does not administer an FCE.", kind: "text" },
+      { id: "fci-2", prompt: "Measured lift and carry result from the evaluator.", kind: "text" },
+      { id: "fci-3", prompt: "Measured sit, stand, and walk tolerances.", kind: "text" },
+      { id: "fci-4", prompt: "Sustained-activity tolerance recorded by the evaluator.", kind: "text" },
+      { id: "fci-5", prompt: "Job tasks those measured limits rule out.", kind: "text" },
+      { id: "fci-6", prompt: "Job tasks that remain within the measured limits.", kind: "text" },
+      { id: "fci-7", prompt: "Accommodation that would change the job impact, if any.", kind: "text" },
+    ],
     aiInterpretationTemplate: "Translate FCE limitations into specific job-level impacts and accommodations.",
   },
   {
@@ -1292,9 +1306,17 @@ export const ASSESSMENT_TOOLS: AssessmentTool[] = [
     description:
       "Standardized physical capacity screen — lift, carry, sit, stand, walk, sustained activity tolerances.",
     serviceIds: ["return-to-work-planning", "earning-capacity-assessment"],
-    audiences: ["counselor", "client", "vendor"],
+    audiences: ["counselor", "client", "business", "vendor"],
     counselorRoles: ["return-to-work", "forensic"],
-    items: functionalChecklist("fce"),
+    items: [
+      { id: "fce-1", prompt: "Evaluator name and date. Record the evaluator's measured results. This screen does not administer an FCE.", kind: "text" },
+      { id: "fce-2", prompt: "Measured floor-to-waist lift.", kind: "text" },
+      { id: "fce-3", prompt: "Measured carry.", kind: "text" },
+      { id: "fce-4", prompt: "Measured sitting tolerance.", kind: "text" },
+      { id: "fce-5", prompt: "Measured standing tolerance.", kind: "text" },
+      { id: "fce-6", prompt: "Measured walking tolerance.", kind: "text" },
+      { id: "fce-7", prompt: "Measured sustained-activity tolerance and the source report citation.", kind: "text" },
+    ],
     aiInterpretationTemplate:
       "Report FCE findings in DOT physical-demand strength categories (sedentary/light/medium/heavy). Identify positional restrictions and recommend JAN accommodations to reach competitive employment.",
   },
@@ -1355,17 +1377,17 @@ export const ASSESSMENT_TOOLS: AssessmentTool[] = [
     description:
       "Standardized academic-skills screen — word reading, sentence comprehension, spelling, math computation.",
     serviceIds: ["forensic-vocational-evaluation", "transferable-skills-analysis"],
-    audiences: ["counselor", "client"],
+    audiences: ["counselor", "client", "business", "vendor"],
     counselorRoles: ["forensic", "cve"],
     items: [
-      { id: "wrat-1", prompt: "Reads aloud at grade-level fluency.", kind: "likert5" },
-      { id: "wrat-2", prompt: "Comprehends written instructions.", kind: "likert5" },
-      { id: "wrat-3", prompt: "Spells common workplace vocabulary.", kind: "likert5" },
-      { id: "wrat-4", prompt: "Performs basic computation (add/sub/mult/div).", kind: "likert5" },
-      { id: "wrat-5", prompt: "Reads at adult work level (12th grade+).", kind: "likert5" },
+      { id: "wrat-1", prompt: "Administration date.", kind: "text" },
+      { id: "wrat-2", prompt: "Examiner name and credential.", kind: "text" },
+      { id: "wrat-3", prompt: "Word reading and sentence comprehension: raw, standard, and percentile scores the examiner obtained. Do not enter test questions.", kind: "text" },
+      { id: "wrat-4", prompt: "Spelling and math computation: raw, standard, and percentile scores the examiner obtained.", kind: "text" },
+      { id: "wrat-5", prompt: "Norm table citation (publisher, edition, and year only). Do not copy norms or items.", kind: "text" },
     ],
     aiInterpretationTemplate:
-      "Report estimated grade-equivalent scores per WRAT-5 norms across the four subtests. Flag training pathways that require remediation first.",
+      "Summarize the examiner's reported scores and the norm-table citation. Do not reproduce WRAT-5 items or norms. The expert must edit and approve this draft.",
   },
   {
     id: "labor-market-survey",
