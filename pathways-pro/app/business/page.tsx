@@ -9,6 +9,7 @@ import {
   type VendorType,
 } from "@/lib/users";
 import { DemoAccessNotice } from "@/components/DemoAccessNotice";
+import { BusinessDemoAccounts } from "@/components/public-demo/business-accounts";
 import { DEMO_ACCESS_ENABLED } from "@/lib/demo-access";
 import { loadSession, saveSession } from "@/lib/session";
 import { seedBusinessPortal } from "@/lib/business-portal-seed";
@@ -504,31 +505,7 @@ function FinalCta() {
           <h2 className="text-4xl tracking-tight">
             Pick a path. Sign in or stand up an account in 60 seconds.
           </h2>
-          <p className="text-ink/75">
-            Two demo accounts ship populated with one warehouse employer, one
-            workers&apos; comp carrier, two vendor orgs, three active placements,
-            and one issued forensic deliverable — so you can click through every
-            workflow without seeding your own data.
-          </p>
-
-          {DEMO_ACCESS_ENABLED ? (
-            <div className="grid grid-cols-1 gap-3 text-sm pt-2">
-              <DemoChip
-                label="Business client (HR / Risk / Adjuster)"
-                email="aisha.hassan@acmelogistics.com"
-              />
-              <DemoChip
-                label="Vendor (Job coach or Forensic expert)"
-                email="damon.r@vocconnections.org"
-              />
-              <DemoChip
-                label="Counselor (sees Business View)"
-                email="candace.metcalf@pathwayspro.app"
-              />
-            </div>
-          ) : (
-            <DemoAccessNotice className="text-sm text-ink/75" />
-          )}
+          <BusinessDemoAccounts />
         </div>
 
         <div className="bg-cream border border-ink/15 rounded-lg shadow-sm overflow-hidden">
@@ -587,26 +564,6 @@ function TabButton({
     >
       {children}
     </button>
-  );
-}
-
-function DemoChip({
-  label,
-  email,
-}: {
-  label: string;
-  email: string;
-}) {
-  return (
-    <div className="border border-ink/15 bg-cream rounded-md p-3">
-      <div className="text-xs uppercase tracking-wider text-ink/50 mb-1">
-        {label}
-      </div>
-      <div className="text-xs">
-        Email <code className="bg-ink/5 px-1 rounded">{email}</code>
-      </div>
-      <div className="text-xs mt-1 text-ink/60">Sign in with the demo launcher. The password is not shown here.</div>
-    </div>
   );
 }
 

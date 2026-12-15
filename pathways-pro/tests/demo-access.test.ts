@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   DEMO_ACCESS_ENABLED,
@@ -59,6 +60,17 @@ test("the previous master password no longer signs in", () => {
   });
   assert.equal(previous.kind, "reject");
   if (previous.kind === "reject") assert.equal(previous.status, 401);
+});
+
+test("login, signin, and business pages do not render the public demo controls", () => {
+  const login = readFileSync(new URL("../app/login/page.tsx", import.meta.url), "utf8");
+  const signin = readFileSync(new URL("../components/AuthPanels.tsx", import.meta.url), "utf8");
+  const business = readFileSync(new URL("../app/business/page.tsx", import.meta.url), "utf8");
+  assert.equal(login.includes("Try Demo"), false);
+  assert.equal(login.includes("Launch Demo"), false);
+  assert.equal(signin.includes("One-click demo"), false);
+  assert.equal(signin.includes("Demo account:"), false);
+  assert.equal(business.includes("Sign in with the demo launcher"), false);
 });
 
 test("closed demo paths are the public demo entry points", () => {

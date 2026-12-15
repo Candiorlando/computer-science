@@ -1,7 +1,9 @@
 // Single switch for public demo sign-in and self-serve demo paths.
 // Leave this false. Set it to true to restore demo account logins, /demo,
 // onboarding?mode=demo, try-demo calls to action, and demo-request intake.
-// Demo records stay in the app either way; this only controls access.
+// next.config.js reads this line and, while it is false, leaves the login
+// Try Demo control and the /signin and /business demo addresses out of the
+// client build. Demo records stay in the app either way.
 export const DEMO_ACCESS_ENABLED = false;
 
 export const DEMO_INVITE_ONLY_MESSAGE =
