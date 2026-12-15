@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ShieldCheck,
   CheckCircle2,
@@ -37,6 +37,8 @@ export default function ApprovalQueuePage() {
   if (!ready) return null;
 
   return (
+    <>
+    <DemoApprovalQueue />
     <div className="space-y-6">
       {/* Page header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -92,6 +94,67 @@ export default function ApprovalQueuePage() {
         </div>
       )}
     </div>
+    </>
+  );
+}
+
+function DemoApprovalQueue() {
+  const [requests, setRequests] = useState<Array<{ id: string; name: string; email: string; organization: string; status: string; expiresAt?: string }>>([]);
+  const [notice, setNotice] = useState("");
+  const [issued, setIssued] = useState("");
+
+  useEffect(() => {
+    fetch("/api/admin/demo-requests").then(async (response) => {
+      if (!response.ok) return;
+      const body = await response.json();
+      setRequests(body.requests ?? []);
+    }).catch(() => undefined);
+  }, [notice]);
+
+  async function act(id: string, action: "approve" | "revoke" | "notify") {
+    const response = await fetch("/api/admin/demo-requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, action }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      setNotice(body.error || "The demo queue is unavailable until DATABASE_URL is set.");
+      return;
+    }
+    if (action === "approve") {
+      setIssued(`Demo approved for ${body.email}. Access ends ${new Date(body.expiresAt).toLocaleString()}. Temporary password: ${body.temporaryPassword}. No email was sent.`);
+    } else if (action === "notify") {
+      setNotice("The notice was stored. No email was sent.");
+    } else {
+      setNotice("Demo access was revoked.");
+    }
+  }
+
+  return (
+    <section className="space-y-3">
+      <h2 className="text-xl font-semibold">Demo requests</h2>
+      <p className="text-sm text-ink/65">Only the master admin can approve these. Approving creates a 14-day account in its own organization. Nothing is emailed unless you choose Notify.</p>
+      {notice ? <p className="text-sm">{notice}</p> : null}
+      {issued ? <p className="text-sm border border-amber-300 bg-amber-50 rounded-md p-3">{issued}</p> : null}
+      {requests.length === 0 ? <p className="text-sm text-ink/55">No stored demo requests yet.</p> : (
+        <ul className="space-y-2">
+          {requests.map((request) => (
+            <li key={request.id} className="border border-ink/10 rounded-lg p-3 text-sm flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="font-semibold">{request.name}</div>
+                <div className="text-ink/60">{request.email} · {request.organization} · {request.status}</div>
+              </div>
+              <div className="flex gap-2">
+                {request.status === "pending" ? <button type="button" className="px-3 py-1 rounded-md bg-emerald-700 text-white" onClick={() => act(request.id, "approve")}>Approve</button> : null}
+                {request.status === "approved" ? <button type="button" className="px-3 py-1 rounded-md border" onClick={() => act(request.id, "notify")}>Notify</button> : null}
+                {request.status === "approved" ? <button type="button" className="px-3 py-1 rounded-md border" onClick={() => act(request.id, "revoke")}>Revoke</button> : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

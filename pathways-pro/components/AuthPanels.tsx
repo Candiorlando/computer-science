@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { registerClient, type Role } from "@/lib/users";
-import { signInDemo, signInWithPassword } from "@/lib/client-auth";
+import { signInWithPassword } from "@/lib/client-auth";
 import { saveMode, saveSession } from "@/lib/session";
 
 type Tab = "signin" | "signup";
@@ -77,18 +77,6 @@ function SignInPanel() {
     router.push(u.role === "counselor" ? "/case-search" : "/portal");
   }
 
-  async function demoLogin() {
-    const demoEmail =
-      role === "counselor"
-        ? "demo.counselor@pathwayspro.app"
-        : "demo.client@pathwayspro.app";
-    const u = await signInDemo(demoEmail);
-    if (u) {
-      saveSession(u);
-      if (u.role === "counselor" || u.role === "client") saveMode(u.role);
-      router.push(u.role === "counselor" ? "/case-search" : "/portal");
-    }
-  }
 
   return (
     <form onSubmit={handleSubmit} className="p-7 space-y-5">
@@ -153,26 +141,9 @@ function SignInPanel() {
         Sign in as {role === "counselor" ? "Counselor" : "Client"}
       </button>
 
-      <div className="border-t border-ink/10 pt-4 text-xs text-ink/60 space-y-1">
-        <div>
-          <strong className="text-ink/80">Demo account:</strong>
-        </div>
-        <div>
-          Email:{" "}
-          <code className="bg-ink/5 px-1 rounded">
-            {role === "counselor"
-              ? "demo.counselor@pathwayspro.app"
-              : "demo.client@pathwayspro.app"}
-          </code>
-        </div>
-        <button
-          type="button"
-          onClick={demoLogin}
-          className="text-accent hover:underline mt-1 py-2 min-h-[44px]"
-        >
-          → One-click demo login
-        </button>
-      </div>
+      <p className="border-t border-ink/10 pt-4 text-xs text-ink/60">
+        Demo access is requested at <a href="/request-demo" className="text-accent underline">/request-demo</a> and starts only after approval.
+      </p>
 
       <Styles />
     </form>

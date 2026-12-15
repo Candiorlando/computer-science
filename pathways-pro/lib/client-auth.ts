@@ -34,13 +34,3 @@ export async function signInWithPassword(email: string, password: string, role?:
   return body.user ?? null;
 }
 
-export async function signInDemo(email: string): Promise<AnyUser | null> {
-  const response = await fetch("/api/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ demoEmail: email }),
-  });
-  if (!response.ok) return null;
-  const body = await response.json();
-  return body.user ?? null;
-}

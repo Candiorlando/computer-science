@@ -117,6 +117,9 @@ model User {
   accounts Account[]
   sessions Session[]
 
+  demoExpiresAt DateTime?
+  demoRevokedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -387,4 +390,63 @@ model TenantRecordShare {
   @@index([tenantId, sharedWithUserId])
   @@index([tenantId, resourceType, resourceId])
   @@index([expiresAt])
+}
+
+model DemoRequest {
+  id           String    @id @default(cuid())
+  name         String
+  email        String
+  organization String
+  audience     String
+  notes        String?
+  status       String    @default("pending")
+  userId       String?
+  tenantId     String?
+  expiresAt    DateTime?
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@index([email])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  email     String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  tenantId  String?
+  action    String
+  resource  String
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([resource])
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+}
+
+model OutboundMessage {
+  id        String   @id @default(cuid())
+  toEmail   String
+  subject   String
+  body      String
+  status    String   @default("not-sent")
+  createdAt DateTime @default(now())
 }

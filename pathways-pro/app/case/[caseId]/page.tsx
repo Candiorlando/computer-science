@@ -69,6 +69,11 @@ function CaseFileInner() {
     if (s.role !== "counselor") return router.replace("/portal");
     setUser(s);
     recordCaseOpen(s.email, caseId);
+    fetch("/api/audit/case-access", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ caseId }),
+    }).catch(() => undefined);
   }, [router, caseId]);
 
   const client = useMemo(
