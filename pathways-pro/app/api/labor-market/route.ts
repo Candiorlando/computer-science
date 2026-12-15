@@ -17,6 +17,7 @@ const Body = z.object({
   socs: z.array(z.string()).max(12),
   dots: z.array(z.string()).max(12).optional().default([]),
   refresh: z.boolean().optional().default(false),
+  dataYear: z.string().regex(/^\d{4}$/).nullable().optional().default(null),
 });
 
 export async function POST(req: Request) {
@@ -33,6 +34,7 @@ export async function POST(req: Request) {
       socs: parsed.data.socs,
       dots: parsed.data.dots,
       refresh: parsed.data.refresh,
+      dataYear: parsed.data.dataYear,
     },
     {
       fetchImpl: (url, init) => fetch(url, init),

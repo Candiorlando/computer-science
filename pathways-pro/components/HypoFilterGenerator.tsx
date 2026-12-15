@@ -7,6 +7,7 @@ import { LocalLaborMarket } from "@/components/LocalLaborMarket";
 import type { LiveReport } from "@/lib/live-data/load";
 import { bibliography, formatReferences, staticFilterSources } from "@/lib/live-data/source";
 import { transferableOccupations } from "@/lib/labor-market";
+import { cloneHypothetical, comparisonText, compareHypotheticals, loadProfileVersions, saveProfileVersion, type CompareColumn } from "@/lib/claimant-profile";
 import {
   AGE_LABEL,
   CASE_TYPE_LABEL,
@@ -92,17 +93,32 @@ export function HypoFilterGenerator() {
   const [report, setReport] = useState<LiveReport | null>(null);
   const [savedReferences, setSavedReferences] = useState<LiveReport["references"] | null>(null);
   const [generatedAt, setGeneratedAt] = useState("");
+  const [versions, setVersions] = useState<{ id: string; savedAt: string }[]>([]);
+  const [dataYear, setDataYear] = useState<string | null>(null);
+  const [ssaMode, setSsaMode] = useState(true);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
 
   useEffect(() => {
     setSaved(loadSaved(profile.caseId));
+    setVersions(loadProfileVersions(profile.caseId).map((item) => ({ id: item.id, savedAt: item.savedAt })));
   }, [profile.caseId]);
 
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get("case");
     if (!requested) return;
+    const savedProfile = loadProfileVersions(requested)[0];
+    if (savedProfile) {
+      setProfile(savedProfile.profile);
+      setRfc(savedProfile.rfc);
+      setSsaMode(savedProfile.profile.caseType === "ssa-disability");
+      setNotice(`Loaded the claimant profile saved ${savedProfile.savedAt}.`);
+      return;
+    }
     const match = findClientByCaseId(requested);
     if (!match) return;
-    setProfile(profileForClient(match));
+    const next = profileForClient(match);
+    setProfile(next);
+    setSsaMode(next.caseType === "ssa-disability");
     setHypotheticals([]);
     setNotice(`Loaded ${match.name}, ${match.caseId}. Location is the ZIP on the case. No client email was sent.`);
   }, []);
@@ -127,6 +143,12 @@ export function HypoFilterGenerator() {
     const stored = readTemplate(profile.caseType);
     setHypotheticals(stored ?? sequence);
     setNotice(stored ? "Loaded the saved template for this case type." : "Generated a four-step sequence.");
+  }
+
+  function saveClaimant() {
+    const version = saveProfileVersion(profile, rfc);
+    setVersions(loadProfileVersions(profile.caseId).map((item) => ({ id: item.id, savedAt: item.savedAt })));
+    setNotice(`Saved claimant profile ${version.savedAt}. It stays on ${version.caseId}.`);
   }
 
   function persist() {
@@ -184,6 +206,8 @@ export function HypoFilterGenerator() {
     ]),
       "References",
       formatReferences(references),
+      comparisonText(compareHypotheticals(results.filter((result) => compareIds.includes(result.id))), dataYear ?? "latest published", generatedAt),
+      ssaMode ? "SSA mode. DOT and SCO only. O*NET exertion, aptitude, and temperament are not used (EM-21065 REV 2)." : "",
     ];
     const blob = new Blob([lines.join("\n")], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
@@ -291,6 +315,18 @@ export function HypoFilterGenerator() {
         </div>
 
         <div className="no-print flex flex-wrap gap-2">
+          <p className="text-sm font-semibold">{ssaMode ? "SSA mode. DOT and SCO only. O*NET exertion, aptitude, and temperament are hidden." : "Litigation mode."}</p>
+          <button type="button" className={`px-3 py-1 rounded-md border text-sm ${ssaMode ? "bg-ink text-white" : ""}`} onClick={() => setSsaMode(true)}>SSA mode</button>
+          <button type="button" className={`px-3 py-1 rounded-md border text-sm ${ssaMode ? "" : "bg-ink text-white"}`} onClick={() => setSsaMode(false)}>Litigation mode</button>
+          <label className="text-sm">OEWS / ORS year
+            <select className="ml-2 border border-ink/15 rounded-md px-2 py-1" value={dataYear ?? ""} onChange={(event) => setDataYear(event.target.value || null)}>
+              <option value="">Latest published</option>
+              <option value="2025">2025</option>
+              <option value="2024">2024</option>
+              <option value="2023">2023</option>
+            </select>
+          </label>
+          <button type="button" className="border border-ink/20 px-4 py-2 rounded-md text-sm" onClick={saveClaimant}>Save claimant profile</button>
           <button type="button" className="grad-tealblue text-white font-semibold px-4 py-2 rounded-md text-sm" onClick={generate}>
             Generate hypotheticals
           </button>
@@ -310,7 +346,35 @@ export function HypoFilterGenerator() {
         const result = results[index];
         return (
           <article key={item.id} className="saas-card space-y-3">
-            <h3 className="text-lg font-semibold">{item.label}</h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-lg font-semibold">{item.label}</h3>
+              <label className="no-print text-sm">
+                <input
+                  type="checkbox"
+                  checked={compareIds.includes(item.id)}
+                  onChange={(event) => {
+                    setCompareIds((current) => {
+                      if (!event.target.checked) return current.filter((id) => id !== item.id);
+                      return current.length >= 4 ? current : [...current, item.id];
+                    });
+                  }}
+                /> Compare
+              </label>
+              <button type="button" className="no-print text-sm underline" onClick={() => setHypotheticals([...hypotheticals, cloneHypothetical(item)])}>Clone</button>
+              <label className="no-print text-sm">Exertion
+                <select
+                  className="ml-1 border border-ink/15 rounded-md px-2 py-1"
+                  value={item.limits.exertion}
+                  onChange={(event) => {
+                    const next = hypotheticals.slice();
+                    next[index] = { ...item, limits: { ...item.limits, exertion: event.target.value as typeof item.limits.exertion } };
+                    setHypotheticals(next);
+                  }}
+                >
+                  {EXERTION_ORDER.map((level) => <option key={level} value={level}>{EXERTION_LABEL[level]}</option>)}
+                </select>
+              </label>
+            </div>
             <p className="hidden print:block whitespace-pre-wrap">{item.wording}</p>
             <textarea
               value={item.wording}
@@ -327,6 +391,13 @@ export function HypoFilterGenerator() {
         );
       })}
 
+      <HypoComparison
+        columns={compareHypotheticals(results.filter((result) => compareIds.includes(result.id)))}
+        yearLabel={dataYear ?? "latest published"}
+        retrievedAt={generatedAt}
+        ssaMode={ssaMode}
+      />
+
       <LocalLaborMarket
         profile={profile}
         onLocation={(location) => setProfile({ ...profile, location })}
@@ -335,7 +406,34 @@ export function HypoFilterGenerator() {
           if (next?.retrievedAt) setGeneratedAt(next.retrievedAt);
         }}
         results={results}
+        dataYear={dataYear}
+        ssaMode={ssaMode}
       />
+
+      {versions.length > 0 && (
+        <div className="saas-card">
+          <h3 className="font-semibold">Claimant profile versions</h3>
+          <ul className="mt-2 space-y-1 text-sm">
+            {versions.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className="text-emerald-700 hover:underline"
+                  onClick={() => {
+                    const match = loadProfileVersions(profile.caseId).find((version) => version.id === item.id);
+                    if (!match) return;
+                    setProfile(match.profile);
+                    setRfc(match.rfc);
+                    setSsaMode(match.profile.caseType === "ssa-disability");
+                  }}
+                >
+                  {new Date(item.savedAt).toLocaleString()} · {item.id}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {saved.length > 0 && (
         <div className="saas-card">
@@ -763,3 +861,34 @@ function Field({ label, children, wide }: { label: string; children: React.React
 }
 
 const inputClass = "w-full bg-white border border-ink/15 rounded-md px-3 py-2 text-sm";
+
+function HypoComparison({ columns, yearLabel, retrievedAt, ssaMode }: { columns: CompareColumn[]; yearLabel: string; retrievedAt: string; ssaMode: boolean }) {
+  if (columns.length < 2) return <p className="text-sm">Select 2 to 4 hypotheticals to compare them side by side.</p>;
+  return (
+    <section id="hypo-comparison" className="saas-card space-y-3 overflow-x-auto">
+      <h3 className="font-semibold">Hypothetical comparison</h3>
+      <p className="text-sm">Data year {yearLabel}. Pull {retrievedAt || "not yet retrieved"}. {ssaMode ? "SSA mode uses DOT and SCO only." : "Litigation mode."} Jobs that drop are those inside the previous column and outside this one.</p>
+      <table className="text-sm w-full">
+        <thead>
+          <tr>{columns.map((column) => <th key={column.id} className="text-left align-top p-2">{column.label}</th>)}</tr>
+        </thead>
+        <tbody>
+          <tr>
+            {columns.map((column) => (
+              <td key={column.id} className="align-top p-2">
+                <p>{column.remainingCount} remain. {column.droppedCount} dropped from the previous hypothetical.</p>
+                <ul>
+                  {column.remaining.map((job) => <li key={job.dot}>{job.title} · DOT {job.dot} · {job.exertion} · SVP {job.svp}</li>)}
+                </ul>
+                {column.dropped.length ? <p className="mt-2">Dropped</p> : null}
+                <ul>
+                  {column.dropped.map((job) => <li key={job.dot}>{job.title} · DOT {job.dot} · {job.exertion} · SVP {job.svp}</li>)}
+                </ul>
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  );
+}

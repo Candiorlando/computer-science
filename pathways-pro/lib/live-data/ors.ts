@@ -51,6 +51,7 @@ export async function loadOrs(input: {
   apiKey?: string;
   now: number;
   rows?: SnapshotRow[];
+  dataYear?: string | null;
 }): Promise<{ items: { item: OrsItem; cited: Cited<number> }[]; sources: SourceRecord[]; messages: string[] }> {
   const messages: string[] = [];
   if (!input.soc) return { items: [], sources: [], messages: ["No occupation was available for the Occupational Requirements Survey."] };
@@ -63,15 +64,16 @@ export async function loadOrs(input: {
     item,
     seriesId: orsSeriesId(item.requirement, occupation.ors, item.estimate),
   }));
-  const year = new Date(input.now).getUTCFullYear();
+  const year = input.dataYear ? Number(input.dataYear) : new Date(input.now).getUTCFullYear();
   let points = new Map<string, AnnualPoint | null>();
   let reached = false;
   try {
     const result = await fetchBlsAnnual(series.map((entry) => entry.seriesId), {
       fetchImpl: input.fetchImpl,
       apiKey: input.apiKey,
-      startYear: year - 2,
+      startYear: input.dataYear ? year : year - 2,
       endYear: year,
+      year: input.dataYear ?? null,
     });
     points = result.points;
     messages.push(...result.messages.filter((message) => !/No Data Available/i.test(message)));
@@ -83,22 +85,24 @@ export async function loadOrs(input: {
   const retrievedAt = new Date(input.now).toISOString();
   const items = series.map(({ item, seriesId }) => {
     const live = reached ? points.get(seriesId) : undefined;
+    const liveForYear = live && (!input.dataYear || live.year === input.dataYear) ? live : undefined;
     const saved = table.get(seriesId);
-    const useLive = Boolean(live);
-    const useSaved = !useLive && Boolean(saved);
+    const savedForYear = saved && (!input.dataYear || saved.year === input.dataYear) ? saved : undefined;
+    const useLive = Boolean(liveForYear);
+    const useSaved = !useLive && Boolean(savedForYear);
     const source = makeSource({
       agency: "U.S. Bureau of Labor Statistics",
       dataset: "Occupational Requirements Survey",
       detail: `${occupation.title} (${input.soc}), ${item.label}`,
-      referencePeriod: useLive && live ? `preliminary ${live.year}` : useSaved && saved ? `preliminary ${saved.year}` : null,
+      referencePeriod: useLive && liveForYear ? `preliminary ${liveForYear.year}` : useSaved && savedForYear ? `preliminary ${savedForYear.year}` : null,
       url: blsSeriesUrl(seriesId),
       retrievedAt: useLive ? retrievedAt : null,
       origin: useLive ? "live" : useSaved ? "fallback" : "unavailable",
       cached: false,
-      group: `ors|${input.soc}|${item.group}|${useLive && live ? live.year : saved?.year ?? "none"}`,
+      group: `ors|${input.soc}|${item.group}|${useLive && liveForYear ? liveForYear.year : savedForYear?.year ?? "none"}`,
     });
     const cited: Cited<number> = {
-      value: useLive && live ? live.value : useSaved && saved ? saved.value : null,
+      value: useLive && liveForYear ? liveForYear.value : useSaved && savedForYear ? savedForYear.value : null,
       source,
     };
     return { item, cited };

@@ -21,6 +21,7 @@ import {
   type CapacityProfile,
   type ResearchMode,
 } from "@/lib/occupational-research";
+import { loadProfileVersions } from "@/lib/claimant-profile";
 import type { Exertion } from "@/lib/hypo-filter";
 
 export function OccupationalResearch({ caseId }: { caseId: string }) {
@@ -36,6 +37,7 @@ export function OccupationalResearch({ caseId }: { caseId: string }) {
   const [tsaMode, setTsaMode] = useState<"ssr-82-41" | "litigation">("ssr-82-41");
   const [savedNote, setSavedNote] = useState("");
   const [gate, setGate] = useState<"pending" | "ok" | "denied" | "missing">("pending");
+  const [profilePlace, setProfilePlace] = useState<{ zip?: string; city?: string; state?: string; county?: string; stateFips?: string; cbsa?: string; areaName?: string } | null>(null);
   useEffect(() => {
     const session = loadSession();
     if (!session || session.role !== "counselor") {
@@ -44,6 +46,17 @@ export function OccupationalResearch({ caseId }: { caseId: string }) {
     }
     setGate(caseAccess(session, caseId));
   }, [caseId]);
+  useEffect(() => {
+    if (gate !== "ok") return;
+    const current = loadProfileVersions(caseId)[0];
+    if (!current) return;
+    const dots = current.profile.pastWork.map((work) => work.dot).filter(Boolean);
+    if (dots.length) setHistory(dots.join(" "));
+    const svps = current.profile.pastWork.map((work) => work.svp);
+    setCapacity({ strength: current.rfc.exertion, maxSvp: svps.length ? Math.max(...svps) : 2 });
+    setProfilePlace(current.profile.location);
+    if (current.profile.caseType === "ssa-disability") setMode("ssa");
+  }, [caseId, gate]);
   const matches = useMemo(() => searchOccupations({ text, dot, soc, industry }), [text, dot, soc]);
   const detail = occupationDetail(selected);
   const residual = useMemo(() => residualOccupations(capacity).slice(0, 30), [capacity]);
@@ -122,7 +135,7 @@ export function OccupationalResearch({ caseId }: { caseId: string }) {
           ))}
         </ul>
         {detail ? <OccupationCard dot={detail.job.dot} mode={mode} socCode={socCode} /> : <p>No bundled occupation matches.</p>}
-        {socCode ? <LiveFigures soc={socCode} place={client?.location ?? null} /> : null}
+        {socCode ? <LiveFigures soc={socCode} place={profilePlace ?? client?.location ?? null} /> : null}
       </section>
 
       <section className="saas-card space-y-3">
@@ -161,10 +174,10 @@ function citedCount(point: { value?: number | null; source?: { origin?: string; 
   return `${Number(point.value).toLocaleString("en-US")} (${point.source?.origin ?? "source not stated"}${period})`;
 }
 
-function LiveFigures({ soc, place }: { soc: string; place: { zip?: string; city?: string; state?: string; county?: string } | null }) {
+function LiveFigures({ soc, place }: { soc: string; place: { zip?: string; city?: string; state?: string; county?: string; stateFips?: string; cbsa?: string; areaName?: string } | null }) {
   const [text, setText] = useState("Requesting live BLS figures…");
   const state = place?.state?.trim().toUpperCase() ?? "";
-  const stateFips = STATE_FIPS[state] ?? "";
+  const stateFips = place?.stateFips || STATE_FIPS[state] || "";
   useEffect(() => {
     let cancelled = false;
     if (!place?.zip || !stateFips) {
@@ -180,8 +193,8 @@ function LiveFigures({ soc, place }: { soc: string; place: { zip?: string; city?
           city: place.city ?? "",
           state,
           stateFips,
-          cbsa: "",
-          areaName: [place.county, place.city, state].filter(Boolean).join(", "),
+          cbsa: place.cbsa ?? "",
+          areaName: place.areaName || [place.county, place.city, state].filter(Boolean).join(", "),
           socs: [soc],
           dots: [],
           refresh: false,
