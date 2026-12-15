@@ -189,6 +189,15 @@ export interface ServiceRequest {
   // Due date (ISO date) — requester picks at submission; drives
   // counselor queue prioritization.
   dueDate?: string;
+  // Forensic / expert-witness matters only. Rates are not stored here.
+  forensicCaseType?:
+    | "ssa-disability"
+    | "workers-comp"
+    | "personal-injury"
+    | "ltd"
+    | "divorce-family"
+    | "other";
+  referringParty?: string;
   // Routing
   assignedCounselorEmail?: string;
   // Lifecycle

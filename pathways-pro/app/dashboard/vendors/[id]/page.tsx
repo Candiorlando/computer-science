@@ -28,6 +28,7 @@ import { CaseNotesPanel } from "@/components/CaseNotesPanel";
 import { CaseAssessmentsPanel } from "@/components/CaseAssessmentsPanel";
 import { threadsForUser, type MessageThread } from "@/lib/messages";
 import { recordCaseOpen } from "@/lib/recent-cases";
+import { DirectoryFacts } from "@/components/DirectoryFacts";
 
 type Tab =
   | "overview"
@@ -121,10 +122,23 @@ export default function CounselorVendorCaseFile() {
         </Link>
         <div className="flex items-baseline justify-between gap-3 flex-wrap mt-1">
           <h1 className="text-3xl font-semibold">{data.org.legalName}</h1>
-          <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-900">
-            Vendor · {data.org.status}
-          </span>
+          <div className="flex items-center gap-2">
+            <Link href={`/dashboard/vendors/${vendorId}/edit`} className="text-sm border border-ink/20 px-3 py-1.5 rounded-md">Edit</Link>
+            <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-900">
+              Vendor · {data.org.status}
+            </span>
+          </div>
         </div>
+        <DirectoryFacts rows={[
+          ["Contact", data.org.primaryContact],
+          ["Email", data.org.email],
+          ["Phone", data.org.phone],
+          ["Address", [data.org.street, data.org.hqCity, data.org.hqState, data.org.hqZip].filter(Boolean).join(", ")],
+          ["Website", data.org.website],
+          ["Services", data.org.serviceCategories],
+          ["Rates", data.org.rateNotes || "Not recorded"],
+          ["Notes", data.org.notes],
+        ]} />
         <p className="text-ink/65 text-sm mt-1">
           {data.primary?.name} · {data.primary?.credentials}
           {data.org.stateVendorId && (

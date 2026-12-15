@@ -34,6 +34,7 @@ import { CaseAssessmentsPanel } from "@/components/CaseAssessmentsPanel";
 import { threadsForUser, type MessageThread } from "@/lib/messages";
 import { seedPartnerDemo } from "@/lib/partner-seed";
 import { recordCaseOpen } from "@/lib/recent-cases";
+import { DirectoryFacts } from "@/components/DirectoryFacts";
 
 type Tab =
   | "overview"
@@ -117,13 +118,27 @@ export default function CounselorPartnerCaseFile() {
         </Link>
         <div className="flex items-baseline justify-between gap-3 flex-wrap mt-1">
           <h1 className="text-3xl font-semibold">{data.org.legalName}</h1>
-          <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-semibold bg-emerald-100 text-emerald-900">
-            Employment Partner
-          </span>
+          <div className="flex items-center gap-2">
+            <Link href={`/dashboard/partners/${partnerId}/edit`} className="text-sm border border-ink/20 px-3 py-1.5 rounded-md">Edit</Link>
+            <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-semibold bg-emerald-100 text-emerald-900">
+              Employment Partner{data.org.status ? ` · ${data.org.status}` : ""}
+            </span>
+          </div>
         </div>
+        <DirectoryFacts rows={[
+          ["Email", data.org.email],
+          ["Phone", data.org.phone],
+          ["Address", [data.org.street, data.org.hqCity, data.org.hqState, data.org.hqZip].filter(Boolean).join(", ")],
+          ["Website", data.org.website],
+          ["Hiring needs", data.org.hiringNeeds],
+          ["Notes", data.org.notes],
+        ]} />
         <p className="text-ink/65 text-sm mt-1">
-          {data.org.industry} · {data.org.hqCity}, {data.org.hqState}{" "}
-          {data.org.hqZip} · {data.org.primaryContact}
+          {[
+            data.org.industry,
+            [data.org.hqCity, data.org.hqState, data.org.hqZip].filter(Boolean).join(", "),
+            data.org.primaryContact,
+          ].filter(Boolean).join(" · ")}
         </p>
         <div className="flex gap-2 mt-3 flex-wrap">
           {data.org.participatesInCustomizedEmployment && (
@@ -298,8 +313,12 @@ function OverviewTab({
                 </div>
                 <p className="text-sm text-ink/75 mt-1">{o.description}</p>
                 <p className="text-xs text-ink/55 mt-2">
-                  {o.hoursPerWeek} hrs/wk · {o.wage ?? "—"} · {o.location} ·{" "}
-                  {o.status}
+                  {[
+                    o.hoursPerWeek ? `${o.hoursPerWeek} hrs/wk` : "",
+                    o.wage ?? "",
+                    o.location,
+                    o.status,
+                  ].filter(Boolean).join(" · ")}
                 </p>
               </li>
             ))}

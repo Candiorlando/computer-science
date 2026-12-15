@@ -10,13 +10,12 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { loadSession } from "@/lib/session";
 import type { CounselorUser } from "@/lib/users";
-import { visibleCounselorsFor } from "@/lib/tenants";
 import { isMasterAdmin } from "@/lib/rbac";
 import {
-  CLIENTS,
   getAllBusinessUsers,
   getAllVendorUsers,
 } from "@/lib/users";
+import { clientsForCounselor } from "@/lib/counselor-cases";
 import { loadPartnerOrgs } from "@/lib/employment-partners";
 import { loadCaseNotes } from "@/lib/case-notes";
 import { threadsForUser, unreadCount } from "@/lib/messages";
@@ -306,14 +305,7 @@ function buildCaseList(user: CounselorUser | null): CaseRow[] {
   // within their own agency; a Tenant User or solopreneur sees only
   // their own. visibleCounselorsFor(user) returns just [user] for the
   // latter two, so this is a no-op expansion for them.
-  const clientKeys = new Set(
-    visibleCounselorsFor(user).flatMap((c) => c.clientKeys),
-  );
-
-  // Clients
-  for (const k of clientKeys) {
-    const c = CLIENTS[k];
-    if (!c) continue;
+  for (const c of clientsForCounselor(user)) {
     const noteCount = allNotes.filter((n) => n.clientCaseId === c.caseId)
       .length;
     const thread = threads.find((t) =>
@@ -324,7 +316,7 @@ function buildCaseList(user: CounselorUser | null): CaseRow[] {
       id: c.caseId,
       type: "client",
       name: c.name,
-      subtitle: `${c.caseId} · ${c.goal} · ${c.status}`,
+      subtitle: `${c.caseId}${c.claimNumber ? ` · ${c.claimNumber}` : ""} · ${c.goal} · ${c.status}`,
       href: `/case/${c.caseId}`,
       pendingActivity: noteCount > 0 ? 1 : 0, // simplified: "new" = anything since seed
       unreadMessages: unread > 0 ? 1 : 0,

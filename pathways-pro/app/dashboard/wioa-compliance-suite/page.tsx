@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRequireSession } from "@/lib/use-require-session";
 import {
   BarChart3,
   Brain,
@@ -59,6 +60,7 @@ const reviewerReports = [
 ];
 
 export default function WioaComplianceSuitePage() {
+  const ready = useRequireSession();
   const [active, setActive] = useState<ModuleId>("note");
   const [note, setNote] = useState(
     "Met with client to revise resume, discuss interview disclosure strategy, and identify two manufacturing employers offering entry-level roles with accommodations.",
@@ -72,6 +74,7 @@ export default function WioaComplianceSuitePage() {
     ],
     [note],
   );
+  if (!ready) return null;
 
   return (
     <div className="space-y-6">

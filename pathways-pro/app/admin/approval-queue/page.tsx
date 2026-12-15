@@ -10,6 +10,7 @@ import {
   Building,
   User,
 } from "lucide-react";
+import { useRequireSession } from "@/lib/use-require-session";
 import {
   MOCK_ACCESS_REQUESTS,
   ROLE_LABELS,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/rbac";
 
 export default function ApprovalQueuePage() {
+  const ready = useRequireSession();
   const [requests, setRequests] = useState<AccessRequest[]>(
     MOCK_ACCESS_REQUESTS,
   );
@@ -32,6 +34,7 @@ export default function ApprovalQueuePage() {
   const filtered =
     filter === "all" ? requests : requests.filter((r) => r.status === filter);
   const pendingCount = requests.filter((r) => r.status === "pending").length;
+  if (!ready) return null;
 
   return (
     <div className="space-y-6">

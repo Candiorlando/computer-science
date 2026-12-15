@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { loadSession } from "@/lib/session";
 import type { CounselorUser } from "@/lib/users";
-import { CLIENTS } from "@/lib/users";
+import { findClientByCaseId } from "@/lib/users";
 import {
   appendServiceRequest,
   newServiceRequestId,
@@ -47,17 +47,21 @@ export default function AssignServicePage() {
     [],
   );
   const [dueDate, setDueDate] = useState(defaultDue);
+  const [forensicCaseType, setForensicCaseType] = useState<
+    ServiceRequest["forensicCaseType"] | ""
+  >("");
+  const [referringParty, setReferringParty] = useState("");
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     const s = loadSession();
-    if (!s) return router.replace("/");
+    if (!s) return router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     if (s.role !== "counselor") return router.replace("/portal");
     setUser(s);
   }, [router]);
 
   const client = useMemo(
-    () => Object.values(CLIENTS).find((c) => c.caseId === caseId),
+    () => findClientByCaseId(caseId),
     [caseId],
   );
 
@@ -102,6 +106,14 @@ export default function AssignServicePage() {
         `Assigned by counselor ${user.name} for client ${client.name}.`,
       urgency,
       dueDate,
+      forensicCaseType:
+        selected.category === "forensic" && forensicCaseType
+          ? forensicCaseType
+          : undefined,
+      referringParty:
+        selected.category === "forensic"
+          ? referringParty.trim() || undefined
+          : undefined,
       assignedCounselorEmail: user.email,
       status: "approved-in-progress",
       requestedAt: new Date().toISOString(),
@@ -129,10 +141,11 @@ export default function AssignServicePage() {
           Assign a service to {client.name}
         </h1>
         <p className="text-ink/65 text-sm mt-1">
-          Pick from the client-facing ancillary services to add to{" "}
-          {client.name}&apos;s active plan. The service lands on your
-          Service Orders queue pre-approved, ready for you to deliver, and
-          appears in {client.name}&apos;s portal under their active services.
+          Pick a vocational service or a Forensic / Expert Witness service to
+          add to {client.name}&apos;s case. The service lands on your Service
+          Orders queue pre-approved, ready for you to deliver, and appears in{" "}
+          {client.name}&apos;s portal under their active services. Forensic
+          rates stay unset until you enter one.
         </p>
       </header>
 
@@ -234,6 +247,37 @@ export default function AssignServicePage() {
                 className="w-full bg-white border border-ink/15 rounded-md px-3 py-2 text-sm"
               />
             </Field>
+            {selected.category === "forensic" && (
+              <>
+                <Field label="Forensic case type">
+                  <select
+                    value={forensicCaseType}
+                    onChange={(e) =>
+                      setForensicCaseType(
+                        e.target.value as ServiceRequest["forensicCaseType"] | "",
+                      )
+                    }
+                    className="w-full bg-white border border-ink/15 rounded-md px-3 py-2 text-sm"
+                  >
+                    <option value="">Select case type</option>
+                    <option value="ssa-disability">SSA disability</option>
+                    <option value="workers-comp">Workers&apos; compensation</option>
+                    <option value="personal-injury">Personal injury</option>
+                    <option value="ltd">Long-term disability</option>
+                    <option value="divorce-family">Divorce / family law</option>
+                    <option value="other">Other</option>
+                  </select>
+                </Field>
+                <Field label="Referring attorney / party">
+                  <input
+                    value={referringParty}
+                    onChange={(e) => setReferringParty(e.target.value)}
+                    placeholder="Name of the referring attorney or party"
+                    className="w-full bg-white border border-ink/15 rounded-md px-3 py-2 text-sm"
+                  />
+                </Field>
+              </>
+            )}
             <Field label="Internal notes (counselor)">
               <textarea
                 value={notes}

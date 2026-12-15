@@ -28,6 +28,13 @@ export interface PartnerOrg {
   participatesInSupportedEmployment: boolean;
   approvedAt?: string;
   createdAt: string;
+  phone?: string;
+  email?: string;
+  website?: string;
+  street?: string;
+  notes?: string;
+  hiringNeeds?: string;
+  status?: "prospect" | "active" | "paused";
 }
 
 const ORG_KEY = "pathways-pro:partner-orgs-v1";

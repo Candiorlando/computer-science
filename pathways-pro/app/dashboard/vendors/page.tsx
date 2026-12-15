@@ -45,7 +45,10 @@ export default function CounselorVendorsIndex() {
         <p className="text-xs uppercase tracking-widest text-ink/55 mb-1">
           Vendors
         </p>
-        <h1 className="text-3xl font-semibold">Vendor management</h1>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <h1 className="text-3xl font-semibold">Vendor management</h1>
+          <Link href="/dashboard/vendors/new" className="grad-tealblue text-white text-sm font-semibold px-4 py-2 rounded-md">Add vendor</Link>
+        </div>
         <p className="text-ink/65 text-sm mt-1 prose-narrow">
           CRPs, forensic consultants, AT providers, and training partners
           delivering services on the case file. Each vendor has its own
@@ -67,7 +70,7 @@ export default function CounselorVendorsIndex() {
                 </span>
               </div>
               <p className="text-xs text-ink/65">
-                {primary?.name} · {primary?.credentials} · {org.hqCity}, {org.hqState}
+                {primary?.name ?? org.primaryContact ?? "No contact listed"} · {primary?.credentials ?? org.serviceCategories ?? org.vendorType} · {org.hqCity}, {org.hqState}
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-xs">
                 <Mini label="Active auths" value={auths.filter((a) => a.status === "active").length} />

@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { loadSession } from "@/lib/session";
 import {
-  getCounselorClients,
   type ClientUser,
   type CounselorUser,
 } from "@/lib/users";
+import { clientsForCounselor } from "@/lib/counselor-cases";
 import { useDebounce } from "@/lib/use-debounce";
 import { notesForClient, loadCaseNotes, type CaseNote } from "@/lib/case-notes";
 import { loadIPE, type IPE } from "@/lib/ipe";
@@ -43,7 +43,7 @@ export default function CaseloadSplitView() {
 
   const clients = useMemo(() => {
     if (!user) return [];
-    return getCounselorClients(user);
+    return clientsForCounselor(user);
   }, [user]);
 
   // ── Fuzzy search across name, case ID, phone ──────────────────────
@@ -192,33 +192,40 @@ export default function CaseloadSplitView() {
             </div>
           ) : (
             filtered.map((client, index) => (
-              <button
-                key={client.caseId}
-                data-index={index}
-                role="option"
-                aria-selected={client.caseId === selectedId}
-                onClick={() => selectClient(client.caseId)}
-                className={`w-full text-left px-4 py-3 border-b border-ink/10 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-[-2px] ${
-                  client.caseId === selectedId
-                    ? "bg-accent/10 border-l-[3px] border-l-accent"
-                    : "hover:bg-ink/[0.03] border-l-[3px] border-l-transparent"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-ink truncate">
-                      {client.name}
+              <div key={client.caseId} className="relative border-b border-ink/10">
+                <button
+                  data-index={index}
+                  role="option"
+                  aria-selected={client.caseId === selectedId}
+                  onClick={() => selectClient(client.caseId)}
+                  className={`w-full text-left px-4 py-3 pr-28 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-[-2px] ${
+                    client.caseId === selectedId
+                      ? "bg-accent/10 border-l-[3px] border-l-accent"
+                      : "hover:bg-ink/[0.03] border-l-[3px] border-l-transparent"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-ink truncate">
+                        {client.name}
+                      </div>
+                      <div className="text-xs text-ink/55 font-mono">
+                        {client.caseId}
+                      </div>
                     </div>
-                    <div className="text-xs text-ink/55 font-mono">
-                      {client.caseId}
-                    </div>
+                    <WorkflowBadge status={client.status} />
                   </div>
-                  <WorkflowBadge status={client.status} />
-                </div>
-                <div className="text-xs text-ink/50 mt-1 truncate">
-                  {client.goal}
-                </div>
-              </button>
+                  <div className="text-xs text-ink/50 mt-1 truncate">
+                    {client.goal}
+                  </div>
+                </button>
+                <Link
+                  href={`/case/${encodeURIComponent(client.caseId)}`}
+                  className="absolute right-2 top-2 z-10 inline-flex items-center min-h-11 px-2 text-xs font-semibold text-emerald-800 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent rounded-sm"
+                >
+                  Open case
+                </Link>
+              </div>
             ))
           )}
         </div>

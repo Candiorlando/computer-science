@@ -53,6 +53,7 @@ function materializeInvoices(counselorEmail: string): Invoice[] {
     const svc = getService(r.serviceId);
     if (!svc) continue;
     const amount = effectivePrice(r.serviceId, counselorEmail);
+    if (amount == null) continue;
     const inv: Invoice = {
       id: "inv-" + r.id.slice(3),
       serviceRequestId: r.id,
@@ -103,6 +104,7 @@ export function loadInvoicesForOrg(orgId: string): Invoice[] {
     const counselorEmail =
       r.sentToClientByEmail ?? r.assignedCounselorEmail ?? "";
     const amount = effectivePrice(r.serviceId, counselorEmail);
+    if (amount == null) continue;
     const inv: Invoice = {
       id: "inv-" + r.id.slice(3),
       serviceRequestId: r.id,

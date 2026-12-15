@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   title: "About Pathways Pro & Founder Candace Metcalf",
   description:
     "Pathways Pro was founded by Candace Metcalf, CRC, LPC, to bring the values of rehabilitation counseling — dignified, self-directed work for people with disabilities — into a unified platform.",
+  alternates: { canonical: "/about" },
+  openGraph: { title: "About Pathways Pro & Founder Candace Metcalf" },
 };
 
 export default function AboutPage() {
@@ -60,9 +62,9 @@ export default function AboutPage() {
           </p>
           <p className="text-ink/80 prose-narrow">
             She brings a rare mix of clinical and analytical depth to that
-            mission. Candace holds a <strong>M.S. in Clinical Psychology,
+            mission. Candace holds an <strong>M.S. in Clinical Psychology,
             Rehabilitation and Mental Health Counseling</strong> from the
-            Illinois Institute of Technology, a <strong>M.A. in Applied
+            Illinois Institute of Technology, an <strong>M.A. in Applied
             Sociology</strong> from Sam Houston State University, and a{" "}
             <strong>B.A. in Sociology</strong> from Fort Hays State University.
             Her earlier work in research, monitoring and evaluation, and data

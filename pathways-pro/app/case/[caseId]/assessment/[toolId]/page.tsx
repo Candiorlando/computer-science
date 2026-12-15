@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { loadSession } from "@/lib/session";
 import type { CounselorUser } from "@/lib/users";
-import { CLIENTS } from "@/lib/users";
+import { findClientByCaseId } from "@/lib/users";
 import { getAssessmentTool } from "@/lib/assessment-tools";
 import { AssessmentRunner } from "@/components/AssessmentRunner";
 
@@ -18,13 +18,13 @@ export default function CaseAssessmentPage() {
 
   useEffect(() => {
     const s = loadSession();
-    if (!s) return router.replace("/");
+    if (!s) return router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     if (s.role !== "counselor") return router.replace("/portal");
     setUser(s);
   }, [router]);
 
   const client = useMemo(
-    () => Object.values(CLIENTS).find((c) => c.caseId === caseId),
+    () => findClientByCaseId(caseId),
     [caseId],
   );
   const tool = useMemo(() => getAssessmentTool(toolId), [toolId]);

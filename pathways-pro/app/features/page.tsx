@@ -1,25 +1,40 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Platform Features — Pathways Pro",
-  description: "What the Pathways Pro platform does for clients, counselors, businesses, and vendors.",
+  title: "Platform features",
+  description: "What Pathways Pro is built to coordinate across rehabilitation practice.",
+  alternates: { canonical: "/features" },
+  openGraph: { title: "Platform features · Pathways Pro" },
 };
 
-// Placeholder page — full content coming soon.
-export default function Page() {
+const features = [
+  { title: "Case work in one place", text: "Caseload, case files, service assignment, and the hypo filter live on the same client record." },
+  { title: "Forensic and vocational cases", text: "Open a vocational rehabilitation case or a forensic case, including SSA vocational expert, workers' compensation, personal injury, long-term disability, and family law." },
+  { title: "Labor market evidence", text: "National workbook job counts sit beside BLS employment and wages for the client's state and metro area." },
+  { title: "Network directories", text: "Add vendors, business clients, and employment partners without sending an email." },
+];
+
+export default function FeaturesPage() {
   return (
-    <div className="max-w-3xl space-y-5 py-8">
-      <p className="inline-block text-xs uppercase tracking-widest text-accent bg-accent/10 px-3 py-1 rounded-full">
-        Pathways Pro
-      </p>
-      <h1 className="text-4xl tracking-tight">Platform Features</h1>
-      <p className="text-lg text-ink/70">What the Pathways Pro platform does for clients, counselors, businesses, and vendors.</p>
-      <p className="text-ink/55">
-        This page is being prepared. In the meantime, reach us at{" "}
-        <a href="mailto:guidance@pathwayspro.app" className="text-accent underline">
-          guidance@pathwayspro.app
-        </a>
-        .
+    <div className="space-y-8 max-w-3xl">
+      <header className="space-y-3">
+        <p className="text-xs uppercase tracking-widest text-accent">Platform</p>
+        <h1 className="text-4xl tracking-tight">What Pathways Pro coordinates</h1>
+        <p className="text-ink/70">
+          The product is in active development. These are the working parts a counselor can use in the demo.
+        </p>
+      </header>
+      <ul className="space-y-4">
+        {features.map((feature) => (
+          <li key={feature.title} className="border border-ink/10 rounded-xl p-5 bg-white">
+            <h2 className="text-xl font-semibold">{feature.title}</h2>
+            <p className="text-sm text-ink/70 mt-1">{feature.text}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm">
+        <Link href="/request-demo" className="text-emerald-800 underline">Request a demo</Link>
       </p>
     </div>
   );

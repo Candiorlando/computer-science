@@ -244,7 +244,7 @@ function RequestModal({
   onSubmitted,
 }: {
   service: CatalogService;
-  price: number;
+  price: number | null;
   requester: RequesterContext;
   onClose: () => void;
   onSubmitted: () => void;

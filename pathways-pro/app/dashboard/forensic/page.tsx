@@ -14,6 +14,7 @@ import type { CounselorUser } from "@/lib/users";
 import { toolsForCounselorRole } from "@/lib/assessment-tools";
 import { getService, formatPrice, effectivePrice } from "@/lib/service-catalog";
 import { loadServiceRequests } from "@/lib/service-requests";
+import { HypoFilterGenerator } from "@/components/HypoFilterGenerator";
 
 interface ForensicService {
   catalogId: string; // matches lib/service-catalog.ts id
@@ -155,10 +156,9 @@ export default function ForensicPracticePage() {
 
   const activeForensicOrders = useMemo(() => {
     if (!user) return [];
-    const forensicIds = new Set(FORENSIC_SERVICES.map((s) => s.catalogId));
     return loadServiceRequests().filter(
       (r) =>
-        forensicIds.has(r.serviceId) &&
+        getService(r.serviceId)?.category === "forensic" &&
         r.status !== "delivered" &&
         r.status !== "declined",
     );
@@ -261,6 +261,8 @@ export default function ForensicPracticePage() {
           </ul>
         </section>
       )}
+
+      <HypoFilterGenerator />
 
       {/* Service line with standards */}
       <section aria-label="Forensic service line">

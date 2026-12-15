@@ -5,7 +5,8 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { loadSession } from "@/lib/session";
 import type { CounselorUser } from "@/lib/users";
-import { CLIENTS } from "@/lib/users";
+import { findClientByCaseId } from "@/lib/users";
+import { caseAccess } from "@/lib/counselor-cases";
 import { loadCaseNotes, notesForClient } from "@/lib/case-notes";
 import { CaseNotesPanel } from "@/components/CaseNotesPanel";
 import {
@@ -17,6 +18,8 @@ import { threadsForUser } from "@/lib/messages";
 import { buildProgress } from "@/lib/positive-psychology";
 import { recordCaseOpen } from "@/lib/recent-cases";
 import { CaseAssessmentsPanel } from "@/components/CaseAssessmentsPanel";
+import { loadServiceRequests } from "@/lib/service-requests";
+import { CATEGORY_LABELS, getService } from "@/lib/service-catalog";
 
 type Tab =
   | "overview"
@@ -62,19 +65,20 @@ function CaseFileInner() {
 
   useEffect(() => {
     const s = loadSession();
-    if (!s) return router.replace("/");
+    if (!s) return router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     if (s.role !== "counselor") return router.replace("/portal");
     setUser(s);
     recordCaseOpen(s.email, caseId);
   }, [router, caseId]);
 
   const client = useMemo(
-    () => Object.values(CLIENTS).find((c) => c.caseId === caseId),
+    () => findClientByCaseId(caseId),
     [caseId],
   );
 
   if (!user) return null;
-  if (!client) {
+  const access = caseAccess(user, caseId);
+  if (!client || access === "missing") {
     return (
       <div className="space-y-3">
         <Link
@@ -84,6 +88,15 @@ function CaseFileInner() {
           ← Caseload
         </Link>
         <h1 className="text-2xl">Case not found</h1>
+      </div>
+    );
+  }
+  if (access === "denied") {
+    return (
+      <div className="space-y-3">
+        <Link href="/caseload" className="text-xs text-emerald-700 hover:underline">← Caseload</Link>
+        <h1 className="text-2xl">Case not permitted</h1>
+        <p className="text-sm text-ink/70">{caseId} is not on this counselor&apos;s caseload.</p>
       </div>
     );
   }
@@ -98,13 +111,19 @@ function CaseFileInner() {
           ← Caseload
         </Link>
         <div className="flex items-baseline justify-between gap-3 flex-wrap mt-1">
-          <h1 className="text-3xl font-semibold">{client.name}</h1>
+          <div>
+            <h1 className="text-3xl font-semibold">{client.name}</h1>
+            {client.caseKind === "forensic" && client.claimNumber ? (
+              <p className="text-lg font-semibold mt-1">Case number {client.claimNumber}</p>
+            ) : null}
+          </div>
           <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-semibold bg-emerald-100 text-emerald-900">
             {client.status}
           </span>
         </div>
         <p className="text-ink/65 text-sm mt-1">
-          <span className="font-mono">{client.caseId}</span> · DOB {client.dob} ·
+          <span className="font-mono">{client.caseId}</span>
+          {client.dob ? ` · DOB ${client.dob}` : ""} ·
           Goal: <strong>{client.goal}</strong>
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -114,7 +133,24 @@ function CaseFileInner() {
           >
             🤝 Assign service to client
           </Link>
+          <Link
+            href={`/dashboard/forensic?case=${encodeURIComponent(caseId)}`}
+            className="border border-ink/20 text-sm font-semibold px-4 py-2 rounded-md"
+          >
+            Open Hypo Filter
+          </Link>
         </div>
+        <dl className="mt-3 text-sm text-ink/70 grid sm:grid-cols-2 gap-x-4 gap-y-1">
+          {client.caseKind ? <div>Case type: {client.caseKind === "forensic" ? `Forensic${client.goal ? ` · ${client.goal}` : ""}` : "Vocational rehabilitation"}</div> : null}
+          {client.claimNumber ? <div>Claim number: {client.claimNumber}</div> : null}
+          {client.referralSource ? <div>Referral: {client.referralSource}</div> : null}
+          {client.location?.zip || client.location?.city ? (
+            <div>Location: {[client.location.city, client.location.state, client.location.zip].filter(Boolean).join(", ")}</div>
+          ) : null}
+          {client.contactEmail ? <div>Email: {client.contactEmail}</div> : client.caseKind ? <div>No client email on file.</div> : null}
+          {client.emailStatus === "opted-in-not-sent" ? <div>Portal invite was requested and has not been sent.</div> : null}
+          {client.emailStatus === "not-requested" ? <div>No client email was sent.</div> : null}
+        </dl>
       </header>
 
       <div className="flex flex-wrap gap-2 border-b border-ink/10 pb-2">
@@ -202,7 +238,7 @@ function OverviewTab({
   client,
 }: {
   caseId: string;
-  client: { name: string; goal: string; progress: number; counselorName: string; nextAppt: string; email: string };
+  client: { name: string; goal: string; progress: number; counselorName: string; nextAppt: string; email: string; contactEmail?: string };
 }) {
   const progress = buildProgress(caseId);
   return (
@@ -229,9 +265,11 @@ function OverviewTab({
       <div className="grid sm:grid-cols-2 gap-3">
         <KV label="Assigned counselor" value={client.counselorName} />
         <KV label="Next appointment" value={client.nextAppt} />
-        <KV label="Client email" value={client.email} />
+        <KV label="Client email" value={client.contactEmail || "No email on file"} />
         <KV label="Total actions logged" value={String(progress.totalActions)} />
       </div>
+
+      <AssignedServices caseId={caseId} />
 
       <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Stat label="Self-advocacy actions" value={progress.selfAdvocacyActions} />
@@ -240,6 +278,66 @@ function OverviewTab({
         <Stat label="Employment milestones" value={progress.employmentMilestones} />
       </section>
     </div>
+  );
+}
+
+const FORENSIC_CASE_LABELS: Record<string, string> = {
+  "ssa-disability": "SSA disability",
+  "workers-comp": "Workers' compensation",
+  "personal-injury": "Personal injury",
+  ltd: "Long-term disability",
+  "divorce-family": "Divorce / family law",
+  other: "Other",
+};
+
+function AssignedServices({ caseId }: { caseId: string }) {
+  const items = loadServiceRequests().filter(
+    (item) => item.subjectCaseId === caseId && item.status !== "declined",
+  );
+  return (
+    <section id="assigned-services" className="saas-card space-y-3">
+      <h2 className="text-sm uppercase tracking-wider font-semibold text-emerald-700">
+        Assigned services
+      </h2>
+      {items.length === 0 ? (
+        <p className="text-sm text-ink/55 italic">
+          No services assigned to this case yet.
+        </p>
+      ) : (
+        <ul role="list" className="space-y-2">
+          {items.map((item) => {
+            const service = getService(item.serviceId);
+            return (
+              <li key={item.id} className="border border-ink/10 rounded-md p-3 bg-white">
+                <div className="flex items-baseline justify-between gap-3 flex-wrap">
+                  <div>
+                    {service && (
+                      <span className="text-[10px] uppercase tracking-wider bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-full font-semibold">
+                        {CATEGORY_LABELS[service.category]}
+                      </span>
+                    )}
+                    <h3 className="font-semibold mt-1">{item.serviceTitle}</h3>
+                  </div>
+                  <Link
+                    href={`/dashboard/service-orders/${item.id}`}
+                    className="text-xs text-emerald-700 hover:underline"
+                  >
+                    Open order
+                  </Link>
+                </div>
+                <p className="text-xs text-ink/60 mt-1">
+                  Due {item.dueDate || "—"}
+                  {item.forensicCaseType
+                    ? ` · ${FORENSIC_CASE_LABELS[item.forensicCaseType] ?? item.forensicCaseType}`
+                    : ""}
+                  {item.referringParty ? ` · ${item.referringParty}` : ""}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 
