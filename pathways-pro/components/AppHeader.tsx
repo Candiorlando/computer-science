@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { clearSession, loadMode, loadSession, saveMode, type ViewMode } from "@/lib/session";
+import { endSession, loadMode, loadSession, saveMode, type ViewMode } from "@/lib/session";
 import type {
   AnyUser,
   BusinessUser,
@@ -41,8 +41,8 @@ export function AppHeader() {
   const isVendor = user?.role === "vendor";
   const isExternal = isBusiness || isVendor;
 
-  function handleLogout() {
-    clearSession();
+  async function handleLogout() {
+    await endSession();
     setUser(null);
     router.push(isExternal ? "/business" : "/");
   }

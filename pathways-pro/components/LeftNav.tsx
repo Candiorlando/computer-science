@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
-import { clearSession, loadSession } from "@/lib/session";
+import { endSession, loadSession } from "@/lib/session";
 import type { AnyUser } from "@/lib/users";
 import { unreadCount } from "@/lib/messages";
 import { isMasterAdmin, isTenantAdmin, canManageBilling } from "@/lib/rbac";
@@ -269,8 +269,8 @@ export function LeftNav() {
   const sections = sectionsFor(user, unread);
   const badge = roleBadge(user.role);
 
-  function signOut() {
-    clearSession();
+  async function signOut() {
+    await endSession();
     router.push(
       user!.role === "business" ||
         user!.role === "vendor" ||

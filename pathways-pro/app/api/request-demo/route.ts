@@ -28,6 +28,22 @@ export async function POST(req: Request) {
 
   const record = { ...body, receivedAt: new Date().toISOString() };
   console.log("[demo-request]", JSON.stringify(record));
+  try {
+    const { prisma } = await import("@/lib/prisma");
+    await prisma.demoRequest.create({
+      data: {
+        name: body.name,
+        email: body.email.toLowerCase(),
+        organization: body.organization,
+        audience: body.audience,
+        notes: body.notes,
+      },
+    });
+  } catch {
+    return new Response(JSON.stringify({
+      error: "Demo requests need DATABASE_URL before they can reach the approval queue.",
+    }), { status: 503, headers: { "Content-Type": "application/json" } });
+  }
 
   const webhook = process.env.DEMO_WEBHOOK_URL;
   if (webhook) {

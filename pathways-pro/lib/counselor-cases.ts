@@ -1,12 +1,11 @@
 // One client list for caseload, case search, the roster, and the IPE builder.
-// Shared VR-DEMO cases are part of every counselor demo. Tenant cases stay
-// with that agency. A case that exists but is outside this list is denied.
+// A counselor sees only clients assigned inside their own tenant. A case
+// that exists but is outside this list is denied.
 
 import { isMasterAdmin } from "./rbac";
 import { visibleCounselorsFor } from "./tenants";
 import {
   findClientByCaseId,
-  getAllClients,
   getCounselorClients,
   sortCaseload,
   type ClientUser,
@@ -22,9 +21,6 @@ export function clientsForCounselor(viewer: CounselorUser): ClientUser[] {
     for (const client of getCounselorClients(counselor)) {
       byCase.set(client.caseId, client);
     }
-  }
-  for (const client of Object.values(getAllClients())) {
-    if (client.caseId.startsWith("VR-DEMO-")) byCase.set(client.caseId, client);
   }
   return sortCaseload([...byCase.values()]);
 }

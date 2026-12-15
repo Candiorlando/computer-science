@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { clearSession, loadSession } from "@/lib/session";
+import { endSession, loadSession } from "@/lib/session";
 import type { AnyUser } from "@/lib/users";
 import { dashboardRoute, ROLE_LABELS } from "@/lib/rbac";
 import {
@@ -84,8 +84,8 @@ export function ClientTopNav() {
   const tabs = tabsForRole(user);
   const badge = ROLE_LABELS[user.role] || user.role;
 
-  function signOut() {
-    clearSession();
+  async function signOut() {
+    await endSession();
     router.push("/");
   }
 

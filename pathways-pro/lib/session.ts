@@ -28,6 +28,15 @@ export function clearSession() {
   window.localStorage.removeItem(MODE_KEY);
 }
 
+export async function endSession() {
+  try {
+    await fetch("/api/auth/logout", { method: "POST" });
+  } catch {
+    // The local session is still cleared if the server cannot be reached.
+  }
+  clearSession();
+}
+
 export function loadMode(defaultMode: ViewMode): ViewMode {
   if (typeof window === "undefined") return defaultMode;
   const v = window.localStorage.getItem(MODE_KEY);

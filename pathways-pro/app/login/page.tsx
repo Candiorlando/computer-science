@@ -13,16 +13,13 @@ import {
   Building,
   ChevronDown,
   Info,
-  Play,
-  Monitor,
 } from "lucide-react";
 import type { Role } from "@/lib/users";
-import { safeNext, signInDemo, signInWithPassword } from "@/lib/client-auth";
+import { safeNext, signInWithPassword } from "@/lib/client-auth";
 import { saveMode, saveSession } from "@/lib/session";
 import {
   REQUESTABLE_ROLES,
   ROLE_LABELS,
-  DEMO_PERSONAS,
   dashboardRoute,
 } from "@/lib/rbac";
 
@@ -73,7 +70,9 @@ export default function LoginPage() {
         </div>
 
         {/* Demo mode card */}
-        <DemoModeCard />
+        <Link href="/request-demo" className="block bg-white border border-ink/15 rounded-xl p-5 text-sm text-ink/70">
+          <span className="font-semibold text-ink">Need a demo?</span> Submit a request. A demo opens only after the master admin approves it.
+        </Link>
 
         <Link
           href="/onboarding?mode=demo"
@@ -361,104 +360,3 @@ function RequestAccessForm() {
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════════
-   DEMO MODE CARD
-   ═══════════════════════════════════════════════════════════════════ */
-
-function DemoModeCard() {
-  const router = useRouter();
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  const persona = DEMO_PERSONAS[selectedIndex];
-
-  async function handleLaunch() {
-    setError("");
-    setLoading(true);
-    const user = await signInDemo(persona.email);
-    if (!user) {
-      setLoading(false);
-      setError("Demo account could not be loaded. Please try again.");
-      return;
-    }
-    saveSession(user);
-    if (user.role === "counselor" || user.role === "client") {
-      saveMode(user.role);
-    }
-    const next = safeNext(new URLSearchParams(window.location.search).get("next"));
-    router.push(next ?? dashboardRoute(user));
-  }
-
-  return (
-    <div className="bg-white border-2 border-fresh/30 rounded-xl shadow-sm overflow-hidden">
-      {/* Header */}
-      <div className="bg-fresh/10 px-5 py-3.5 border-b border-fresh/20 flex items-center gap-3">
-        <div className="w-8 h-8 rounded-lg bg-fresh/20 grid place-items-center">
-          <Monitor className="w-4 h-4 text-fresh-dark" />
-        </div>
-        <div>
-          <h3 className="font-bold text-sm text-ink">Try Demo</h3>
-          <p className="text-xs text-ink/55">
-            Explore the platform as any user type
-          </p>
-        </div>
-      </div>
-
-      <div className="p-5 space-y-4">
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 rounded-md">
-            {error}
-          </div>
-        )}
-
-        {/* Role dropdown */}
-        <div className="space-y-1.5">
-          <label
-            htmlFor="demo-role"
-            className="text-xs font-semibold text-ink/70 uppercase tracking-wider"
-          >
-            Select a Role
-          </label>
-          <div className="relative">
-            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink/40 pointer-events-none" />
-            <select
-              id="demo-role"
-              value={selectedIndex}
-              onChange={(e) => setSelectedIndex(Number(e.target.value))}
-              className="w-full px-4 py-2.5 border border-ink/15 rounded-md text-sm bg-cream/50 focus:outline-none focus:ring-2 focus:ring-fresh/30 focus:border-fresh appearance-none font-medium"
-            >
-              {DEMO_PERSONAS.map((p, i) => (
-                <option key={p.label} value={i}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* Description of selected role */}
-        <div className="bg-cream rounded-lg px-4 py-3 border border-ink/5">
-          <p className="text-sm text-ink/70">
-            <span className="font-semibold text-ink">{persona.label}:</span>{" "}
-            {persona.description}
-          </p>
-        </div>
-
-        {/* Launch button */}
-        <button
-          onClick={handleLaunch}
-          disabled={loading}
-          className="w-full inline-flex items-center justify-center gap-2 bg-fresh text-white font-semibold py-3 rounded-md hover:bg-fresh-dark transition text-sm disabled:opacity-60 shadow-sm"
-        >
-          <Play className="w-4 h-4" />
-          {loading ? "Loading demo..." : "Launch Demo"}
-        </button>
-
-        <p className="text-center text-[11px] text-ink/40">
-          No account required. Demo data resets on each session.
-        </p>
-      </div>
-    </div>
-  );
-}

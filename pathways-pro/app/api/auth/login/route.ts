@@ -1,51 +1,36 @@
 import { NextResponse } from "next/server";
-import { demoPasswordMatches, isDemoAccount } from "@/lib/passwords.server";
-import {
-  getAllBusinessUsers,
-  getAllClients,
-  getAllPartnerUsers,
-  getAllVendorUsers,
-  COUNSELORS,
-  type AnyUser,
-} from "@/lib/users";
+import { loginWithPassword, sessionCookie } from "@/lib/auth-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function withoutPassword(user: AnyUser): AnyUser {
-  return { ...user, password: "" };
-}
-
-function findDemoUser(email: string): AnyUser | null {
-  const key = email.toLowerCase();
-  return (
-    COUNSELORS[key] ??
-    getAllClients()[key] ??
-    getAllBusinessUsers()[key] ??
-    getAllVendorUsers()[key] ??
-    getAllPartnerUsers()[key] ??
-    null
-  );
-}
-
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => null) as { email?: string; password?: string; demoEmail?: string } | null;
-  if (!body) return NextResponse.json({ error: "Sign in failed." }, { status: 400 });
-
-  if (body.demoEmail) {
-    const email = body.demoEmail.toLowerCase().trim();
-    if (!isDemoAccount(email)) return NextResponse.json({ error: "Unknown demo account." }, { status: 401 });
-    const user = findDemoUser(email);
-    if (!user) return NextResponse.json({ error: "Unknown demo account." }, { status: 401 });
-    return NextResponse.json({ user: withoutPassword(user) });
+  const body = await req.json().catch(() => null) as { email?: string; password?: string } | null;
+  const email = body?.email ?? "";
+  const password = body?.password ?? "";
+  if (!email || !password) {
+    return NextResponse.json({ error: "Email and password are required." }, { status: 400 });
   }
-
-  const email = (body.email ?? "").toLowerCase().trim();
-  const password = body.password ?? "";
-  if (!email || !password || !demoPasswordMatches(email, password)) {
-    return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
+  try {
+    const result = await loginWithPassword(email, password);
+    if ("error" in result) {
+      const status = result.error === "rate-limited" ? 429 : 401;
+      const error = result.error === "rate-limited"
+        ? "Too many sign-in attempts. Wait 15 minutes and try again."
+        : result.error === "expired"
+          ? "This demo access has expired."
+          : result.error === "revoked"
+            ? "This demo access was revoked."
+            : "Invalid email or password.";
+      return NextResponse.json({ error }, { status });
+    }
+    const response = NextResponse.json({ user: result.user });
+    const cookie = sessionCookie(result.token, result.expires);
+    response.cookies.set(cookie.name, cookie.value, cookie.options);
+    return response;
+  } catch {
+    return NextResponse.json({
+      error: "Sign-in needs a database. Set DATABASE_URL, MASTER_ADMIN_EMAIL, and MASTER_ADMIN_PASSWORD in Vercel, then run the Prisma migration.",
+    }, { status: 503 });
   }
-  const user = findDemoUser(email);
-  if (!user) return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
-  return NextResponse.json({ user: withoutPassword(user) });
 }

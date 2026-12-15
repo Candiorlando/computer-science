@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { clearSession, loadSession } from "@/lib/session";
+import { endSession, loadSession } from "@/lib/session";
 import type { AnyUser } from "@/lib/users";
 
 export default function SettingsPage() {
@@ -47,9 +47,9 @@ export default function SettingsPage() {
     document.documentElement.style.setProperty("font-size", `${textSize}%`);
   }
 
-  function signOutEverywhere() {
+  async function signOutEverywhere() {
     if (!window.confirm("Sign out of this device?")) return;
-    clearSession();
+    await endSession();
     router.push("/");
   }
 

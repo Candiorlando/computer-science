@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { loadSession, clearSession } from "@/lib/session";
+import { loadSession, endSession } from "@/lib/session";
 import type { BusinessUser } from "@/lib/users";
 import {
   acknowledgeRoute,
@@ -60,8 +60,8 @@ export default function BusinessPortalPage() {
 
   if (!user || !data) return null;
 
-  function signOut() {
-    clearSession();
+  async function signOut() {
+    await endSession();
     router.push("/business");
   }
 
