@@ -17,6 +17,8 @@ import { threadsForUser } from "@/lib/messages";
 import { buildProgress } from "@/lib/positive-psychology";
 import { recordCaseOpen } from "@/lib/recent-cases";
 import { CaseAssessmentsPanel } from "@/components/CaseAssessmentsPanel";
+import { loadServiceRequests } from "@/lib/service-requests";
+import { CATEGORY_LABELS, getService } from "@/lib/service-catalog";
 
 type Tab =
   | "overview"
@@ -233,6 +235,8 @@ function OverviewTab({
         <KV label="Total actions logged" value={String(progress.totalActions)} />
       </div>
 
+      <AssignedServices caseId={caseId} />
+
       <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Stat label="Self-advocacy actions" value={progress.selfAdvocacyActions} />
         <Stat label="Documents generated" value={progress.jobApplicationsSubmitted} />
@@ -240,6 +244,66 @@ function OverviewTab({
         <Stat label="Employment milestones" value={progress.employmentMilestones} />
       </section>
     </div>
+  );
+}
+
+const FORENSIC_CASE_LABELS: Record<string, string> = {
+  "ssa-disability": "SSA disability",
+  "workers-comp": "Workers' compensation",
+  "personal-injury": "Personal injury",
+  ltd: "Long-term disability",
+  "divorce-family": "Divorce / family law",
+  other: "Other",
+};
+
+function AssignedServices({ caseId }: { caseId: string }) {
+  const items = loadServiceRequests().filter(
+    (item) => item.subjectCaseId === caseId && item.status !== "declined",
+  );
+  return (
+    <section id="assigned-services" className="saas-card space-y-3">
+      <h2 className="text-sm uppercase tracking-wider font-semibold text-emerald-700">
+        Assigned services
+      </h2>
+      {items.length === 0 ? (
+        <p className="text-sm text-ink/55 italic">
+          No services assigned to this case yet.
+        </p>
+      ) : (
+        <ul role="list" className="space-y-2">
+          {items.map((item) => {
+            const service = getService(item.serviceId);
+            return (
+              <li key={item.id} className="border border-ink/10 rounded-md p-3 bg-white">
+                <div className="flex items-baseline justify-between gap-3 flex-wrap">
+                  <div>
+                    {service && (
+                      <span className="text-[10px] uppercase tracking-wider bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-full font-semibold">
+                        {CATEGORY_LABELS[service.category]}
+                      </span>
+                    )}
+                    <h3 className="font-semibold mt-1">{item.serviceTitle}</h3>
+                  </div>
+                  <Link
+                    href={`/dashboard/service-orders/${item.id}`}
+                    className="text-xs text-emerald-700 hover:underline"
+                  >
+                    Open order
+                  </Link>
+                </div>
+                <p className="text-xs text-ink/60 mt-1">
+                  Due {item.dueDate || "—"}
+                  {item.forensicCaseType
+                    ? ` · ${FORENSIC_CASE_LABELS[item.forensicCaseType] ?? item.forensicCaseType}`
+                    : ""}
+                  {item.referringParty ? ` · ${item.referringParty}` : ""}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 

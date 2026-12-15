@@ -45,7 +45,7 @@ export interface CatalogService {
   category: ServiceCategory;
   description: string;
   // Industry-standard default; counselors can override.
-  defaultPriceCents: number;
+  defaultPriceCents: number | null;
   priceUnit: PriceUnit;
   // Which external portals can request this service.
   availableTo: ExternalAudience[];
@@ -237,13 +237,13 @@ export const SERVICE_CATALOG: CatalogService[] = [
   // ── 3. WORKFORCE DATA, EVALUATION & FORENSIC ──────────────────────
   {
     id: "labor-market-analysis",
-    title: "Labor Market Analysis",
+    title: "Labor market survey / labor market analysis",
     category: "forensic",
     description:
       "Identifies viable occupations, wage expectations, and hiring trends.",
     defaultPriceCents: F(100_000),
     priceUnit: "flat",
-    availableTo: ["business", "partner", "vendor"],
+    availableTo: ["business", "partner", "vendor", "client"],
     visibleToClient: true,
     turnaround: "7–10 business days",
     aiTemplate:
@@ -251,13 +251,13 @@ export const SERVICE_CATALOG: CatalogService[] = [
   },
   {
     id: "transferable-skills-analysis",
-    title: "Transferable Skills Analysis",
+    title: "Transferable skills analysis",
     category: "forensic",
     description:
       "Maps existing skills to new job opportunities.",
     defaultPriceCents: F(75_000),
     priceUnit: "flat",
-    availableTo: ["business", "partner", "vendor"],
+    availableTo: ["business", "partner", "vendor", "client"],
     visibleToClient: true,
     turnaround: "5–7 business days",
     aiTemplate:
@@ -271,22 +271,22 @@ export const SERVICE_CATALOG: CatalogService[] = [
       "Expert analysis for legal cases, disability claims, and litigation.",
     defaultPriceCents: F(250_000),
     priceUnit: "flat",
-    availableTo: ["business", "partner", "vendor"],
-    visibleToClient: false,
+    availableTo: ["business", "partner", "vendor", "client"],
+    visibleToClient: true,
     turnaround: "14–21 business days",
     aiTemplate:
       "Draft a Forensic Vocational Evaluation report with methodology section, work history, education, RFC analysis, transferable skills, target occupations, wage-earning capacity opinion, Daubert-defensible appendix.",
   },
   {
     id: "earning-capacity-assessment",
-    title: "Earning Capacity Assessments",
+    title: "Earning capacity / loss of earning capacity evaluation",
     category: "forensic",
     description:
       "Determines employability and wage potential.",
     defaultPriceCents: F(180_000),
     priceUnit: "flat",
-    availableTo: ["business", "partner", "vendor"],
-    visibleToClient: false,
+    availableTo: ["business", "partner", "vendor", "client"],
+    visibleToClient: true,
     turnaround: "10–14 business days",
     aiTemplate:
       "Draft an Earning Capacity Assessment with pre-injury wage baseline, post-injury capacity, diminution percentage, methodology rationale, target occupation list.",
@@ -1012,25 +1012,165 @@ export const SERVICE_CATALOG: CatalogService[] = [
       "Vocational expert testimony at deposition or trial — FRCP 26 disclosures, testimony list maintenance, and Daubert/Frye-hardened opinion defense.",
     defaultPriceCents: F(42_500),
     priceUnit: "hourly",
-    availableTo: ["business", "partner", "vendor"],
-    visibleToClient: false,
+    availableTo: ["business", "partner", "vendor", "client"],
+    visibleToClient: true,
     turnaround: "Scheduled per counsel",
     aiTemplate:
       "Draft a testimony-preparation brief: opinions offered with record basis for each, anticipated cross-examination themes with response frames, methodology definitions in plain language (DOT, O*NET, OEWS, ORS, capacity model), Rule 26 disclosure completeness check, and exhibits list.",
   },
   {
     id: "forensic-file-review-rebuttal",
-    title: "VE File Review & Rebuttal Report",
+    title: "Rebuttal report / review of opposing expert report",
     category: "forensic",
     description:
       "Critical review of an opposing vocational expert's report — methodology audit, data-source verification, and a written rebuttal opinion.",
     defaultPriceCents: F(295_000),
     priceUnit: "flat",
-    availableTo: ["business", "partner", "vendor"],
-    visibleToClient: false,
+    availableTo: ["business", "partner", "vendor", "client"],
+    visibleToClient: true,
     turnaround: "10-14 business days",
     aiTemplate:
       "Draft a rebuttal report: opposing expert's opinions inventoried, methodology audit against Daubert factors (tested, peer-reviewed, error rate, general acceptance), data-source verification (were cited wages/openings reproducible?), unsupported leaps identified with record citations, and the rebuttal opinion with its own defensible basis.",
+  },
+  {
+    id: "disability-evaluation",
+    title: "Disability evaluation / assessment of disabilities",
+    category: "forensic",
+    description:
+      "Assessment of alleged disabilities and how they affect work capacity in a forensic matter.",
+    defaultPriceCents: null,
+    priceUnit: "flat",
+    availableTo: ["business", "partner", "vendor", "client"],
+    visibleToClient: true,
+    turnaround: "Set with the referring party",
+    aiTemplate:
+      "Draft a disability evaluation outline: records reviewed, alleged impairments, work-related limitations, and questions the vocational opinion still needs answered. Do not state a fee.",
+  },
+  {
+    id: "impairment-assessment",
+    title: "Impairment assessment",
+    category: "forensic",
+    description:
+      "Review of impairments and residual functional capacity for an expert vocational opinion.",
+    defaultPriceCents: null,
+    priceUnit: "flat",
+    availableTo: ["business", "partner", "vendor", "client"],
+    visibleToClient: true,
+    turnaround: "Set with the referring party",
+    aiTemplate:
+      "Draft an impairment assessment outline: diagnoses and restrictions in the record, residual functional capacity as stated, and the vocational questions those limits raise. Do not state a fee.",
+  },
+  {
+    id: "fce-review",
+    title: "Functional capacity evaluation (FCE) review",
+    category: "forensic",
+    description:
+      "Review of a functional capacity evaluation, or a functional capacity assessment, for the vocational opinion.",
+    defaultPriceCents: null,
+    priceUnit: "flat",
+    availableTo: ["business", "partner", "vendor", "client"],
+    visibleToClient: true,
+    turnaround: "Set with the referring party",
+    aiTemplate:
+      "Draft an FCE review outline: test findings in the record, consistency notes, and how the findings bear on work capacity. Do not state a fee.",
+  },
+  {
+    id: "vocational-employability-assessment",
+    title: "Vocational evaluation / employability assessment",
+    category: "forensic",
+    description:
+      "Employability assessment of work history, education, and residual capacity for the legal matter.",
+    defaultPriceCents: null,
+    priceUnit: "flat",
+    availableTo: ["business", "partner", "vendor", "client"],
+    visibleToClient: true,
+    turnaround: "Set with the referring party",
+    aiTemplate:
+      "Draft a vocational evaluation outline: work history, education, residual capacity, and employability questions for the matter. Do not state a fee.",
+  },
+  {
+    id: "forensic-vocational-interview",
+    title: "Forensic vocational interview",
+    category: "forensic",
+    description:
+      "Structured interview of the evaluee for work history, education, and current functional status.",
+    defaultPriceCents: null,
+    priceUnit: "flat",
+    availableTo: ["business", "partner", "vendor", "client"],
+    visibleToClient: true,
+    turnaround: "Scheduled with the referring party",
+    aiTemplate:
+      "Draft a forensic interview guide: work history, education, daily activities, and current restrictions to confirm against the records. Do not state a fee.",
+  },
+  {
+    id: "medical-vocational-records-review",
+    title: "Medical and vocational records review",
+    category: "forensic",
+    description:
+      "Review of the medical and vocational records provided for the expert assignment.",
+    defaultPriceCents: null,
+    priceUnit: "flat",
+    availableTo: ["business", "partner", "vendor", "client"],
+    visibleToClient: true,
+    turnaround: "Set with the referring party",
+    aiTemplate:
+      "Draft a records-review outline: documents received, gaps, and the vocational facts each record supports. Do not state a fee.",
+  },
+  {
+    id: "expert-report-preparation",
+    title: "Expert report preparation",
+    category: "forensic",
+    description:
+      "Preparation of the expert vocational report from the records, interview, and analyses in the file.",
+    defaultPriceCents: null,
+    priceUnit: "flat",
+    availableTo: ["business", "partner", "vendor", "client"],
+    visibleToClient: true,
+    turnaround: "Set with the referring party",
+    aiTemplate:
+      "Draft an expert report outline from the file: methodology, facts, analyses, and opinions the expert still has to write. Do not state a fee.",
+  },
+  {
+    id: "deposition-preparation-testimony",
+    title: "Deposition preparation and testimony",
+    category: "forensic",
+    description:
+      "Preparation for deposition and deposition testimony as a vocational expert.",
+    defaultPriceCents: null,
+    priceUnit: "flat",
+    availableTo: ["business", "partner", "vendor", "client"],
+    visibleToClient: true,
+    turnaround: "Scheduled per counsel",
+    aiTemplate:
+      "Draft a deposition-preparation outline: opinions, record basis, and documents to have at hand. Do not state a fee.",
+  },
+  {
+    id: "court-hearing-testimony",
+    title: "Court / hearing testimony (including SSA vocational expert testimony)",
+    category: "forensic",
+    description:
+      "Testimony at hearing or trial, including Social Security vocational expert testimony.",
+    defaultPriceCents: null,
+    priceUnit: "flat",
+    availableTo: ["business", "partner", "vendor", "client"],
+    visibleToClient: true,
+    turnaround: "Scheduled per the tribunal",
+    aiTemplate:
+      "Draft a hearing-testimony outline, including SSA vocational expert hypotheticals when the matter is a disability hearing. Do not state a fee.",
+  },
+  {
+    id: "life-care-plan-input",
+    title: "Life care plan / vocational rehabilitation plan input",
+    category: "forensic",
+    description:
+      "Vocational input to a life care plan or a vocational rehabilitation plan in the forensic matter.",
+    defaultPriceCents: null,
+    priceUnit: "flat",
+    availableTo: ["business", "partner", "vendor", "client"],
+    visibleToClient: true,
+    turnaround: "Set with the referring party",
+    aiTemplate:
+      "Draft vocational input for a life care plan or rehabilitation plan: services, timing, and the work-capacity facts they rest on. Do not state a fee.",
   },
   {
     id: "justice-involved-reentry-navigation",
@@ -1114,7 +1254,7 @@ export const SERVICE_CATALOG: CatalogService[] = [
 // ── Counselor pricing overrides ────────────────────────────────────────
 
 export interface PriceOverride {
-  priceCents: number;
+  priceCents: number | null;
   enabledOverride?: boolean;
   updatedAt: string;
 }
@@ -1122,8 +1262,8 @@ export interface PriceOverride {
 export interface PriceChange {
   serviceId: string;
   field: "priceCents" | "enabled";
-  oldValue: number | boolean;
-  newValue: number | boolean;
+  oldValue: number | boolean | null;
+  newValue: number | boolean | null;
   changedAt: string;
 }
 
@@ -1192,7 +1332,7 @@ export function loadCounselorPricing(
 export function setPriceOverride(
   counselorEmail: string,
   serviceId: string,
-  priceCents: number,
+  priceCents: number | null,
 ): CounselorPricingProfile {
   const key = pricingScopeKey(counselorEmail);
   const map = readAll();
@@ -1261,7 +1401,7 @@ export function setServiceEnabled(
 export function effectivePrice(
   serviceId: string,
   counselorEmail?: string,
-): number {
+): number | null {
   const base = defaultPrice(serviceId);
   if (!counselorEmail) return base;
   const profile = readAll()[pricingScopeKey(counselorEmail)];
@@ -1278,10 +1418,10 @@ export function effectiveEnabled(
   return profile?.overrides[serviceId]?.enabledOverride ?? true;
 }
 
-function defaultPrice(serviceId: string): number {
-  return (
-    SERVICE_CATALOG.find((s) => s.id === serviceId)?.defaultPriceCents ?? 0
-  );
+function defaultPrice(serviceId: string): number | null {
+  const service = SERVICE_CATALOG.find((s) => s.id === serviceId);
+  if (!service) return 0;
+  return service.defaultPriceCents;
 }
 
 export function getService(id: string): CatalogService | null {
@@ -1295,9 +1435,10 @@ export function servicesForAudience(
 }
 
 export function formatPrice(
-  priceCents: number,
+  priceCents: number | null,
   unit: PriceUnit,
 ): string {
+  if (priceCents == null) return "Rate not set";
   const dollars = (priceCents / 100).toLocaleString("en-US", {
     style: "currency",
     currency: "USD",
@@ -1325,6 +1466,6 @@ export const CATEGORY_LABELS: Record<ServiceCategory, string> = {
   "client-services": "🤝 Client-Facing Ancillary Services",
   "partner-coordination": "🔗 Employment Partner Coordination",
   "youth-services": "🎓 Youth & Transition Services (Pre-ETS)",
-  forensic: "⚖️ Forensic & Vocational Expert Services",
+  forensic: "⚖️ Forensic / Expert Witness",
   "counseling-services": "🗣️ Counseling & Clinical Services",
 };

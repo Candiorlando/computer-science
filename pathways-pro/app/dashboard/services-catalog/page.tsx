@@ -188,10 +188,13 @@ function ServiceRow({
   const overridden = currentPrice !== service.defaultPriceCents;
 
   const [editing, setEditing] = useState(false);
-  const [dollars, setDollars] = useState(String(currentPrice / 100));
+  const [dollars, setDollars] = useState(
+    currentPrice == null ? "" : String(currentPrice / 100),
+  );
 
   function save() {
-    const cents = Math.round(parseFloat(dollars || "0") * 100);
+    if (dollars.trim() === "") return;
+    const cents = Math.round(parseFloat(dollars) * 100);
     if (!Number.isFinite(cents) || cents < 0) return;
     setPriceOverride(counselorEmail, service.id, cents);
     setEditing(false);
@@ -200,7 +203,11 @@ function ServiceRow({
 
   function resetToDefault() {
     setPriceOverride(counselorEmail, service.id, service.defaultPriceCents);
-    setDollars(String(service.defaultPriceCents / 100));
+    setDollars(
+      service.defaultPriceCents == null
+        ? ""
+        : String(service.defaultPriceCents / 100),
+    );
     onChange();
   }
 

@@ -246,6 +246,24 @@ export default function ServiceOrderDetail() {
           {order.dueDate && (
             <Row label="Due" value={new Date(order.dueDate).toLocaleDateString()} />
           )}
+          {order.forensicCaseType && (
+            <Row
+              label="Forensic case type"
+              value={
+                {
+                  "ssa-disability": "SSA disability",
+                  "workers-comp": "Workers' compensation",
+                  "personal-injury": "Personal injury",
+                  ltd: "Long-term disability",
+                  "divorce-family": "Divorce / family law",
+                  other: "Other",
+                }[order.forensicCaseType]
+              }
+            />
+          )}
+          {order.referringParty && (
+            <Row label="Referring attorney / party" value={order.referringParty} />
+          )}
         </dl>
         {order.notes && (
           <p className="text-sm text-ink/75 italic mt-3 border-l-2 border-emerald-300 pl-3">
