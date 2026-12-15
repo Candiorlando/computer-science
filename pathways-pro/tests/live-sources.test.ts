@@ -4,6 +4,7 @@ import { latestAnnual, latestMonth } from "../lib/live-data/bls";
 import { parseCbp } from "../lib/live-data/cbp";
 import { clearLiveCache } from "../lib/live-data/cache";
 import { loadHypoSources } from "../lib/live-data/load";
+import { loadOews } from "../lib/live-data/oews";
 import { orsSeriesId } from "../lib/live-data/ors";
 import { parseProjectionRows } from "../lib/live-data/projections";
 import { bibliography, formatReference } from "../lib/live-data/source";
@@ -135,6 +136,40 @@ test("live OEWS is cited with its series URL and a failed call falls back withou
   );
   assert.equal(refreshed.cached, false);
   assert.ok(calls > 3);
+});
+
+test("an earlier BLS chunk is kept when a later chunk fails", async () => {
+  let calls = 0;
+  const fetchImpl = async (_url: string, init?: { body?: string }) => {
+    calls += 1;
+    const requested = JSON.parse(init?.body ?? "{}") as { seriesid?: string[] };
+    if (requested.seriesid?.includes("OEUN000000000000041201101")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: "REQUEST_SUCCEEDED",
+          message: [],
+          Results: { series: [{ seriesID: "OEUN000000000000041201101", data: [{ year: "2025", period: "A01", value: "3089410" }] }] },
+        }),
+      };
+    }
+    return { ok: false, status: 503, json: async () => ({}) };
+  };
+  const result = await loadOews({
+    socs: ["41-2011.00", "11-1011.00", "29-1141.00", "43-6014.00", "35-3023.00"],
+    stateFips: "17",
+    stateName: "Illinois",
+    cbsa: "16980",
+    areaName: "Chicago",
+    fetchImpl,
+    apiKey: "test-key",
+    now: NOW,
+    rows: [],
+  });
+  assert.ok(calls > 1);
+  assert.equal(result.areas.national?.bySoc["41-2011.00"]?.employment.value, 3089410);
+  assert.equal(result.areas.national?.bySoc["41-2011.00"]?.employment.source.origin, "live");
 });
 
 test("a BLS miss with no snapshot is not available, and a key uses version 2", async () => {

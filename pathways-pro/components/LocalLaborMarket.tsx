@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   STATE_FIPS,
   primarySoc,
@@ -51,8 +51,10 @@ export function LocalLaborMarket({
   }, [results]);
   const pastDots = profile.pastWork.map((work) => work.dot).filter(Boolean);
   const lookupKey = [profile.caseId, place.zip, place.state, place.stateFips, place.cbsa, pastDots.join(",")].join("|");
+  const lookupSeq = useRef(0);
 
   async function resolveAndLookup(refresh: boolean) {
+    const seq = ++lookupSeq.current;
     setBusy(true);
     setStatus(refresh ? "Refreshing government sources…" : "");
     try {
@@ -74,6 +76,7 @@ export function LocalLaborMarket({
         }),
       });
       const payload = await response.json();
+      if (seq !== lookupSeq.current) return;
       if (!response.ok) {
         setStatus(payload.error || "Local lookup failed.");
         return;

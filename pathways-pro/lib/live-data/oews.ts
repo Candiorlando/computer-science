@@ -57,7 +57,6 @@ export async function loadOews(input: {
     messages.push("BLS_API_KEY is not set. The keyless API is limited to employment and the median annual wage.");
   }
   let live = new Map<string, AnnualPoint | null>();
-  let reached = false;
   try {
     const result = await fetchBlsAnnual(plans.map((plan) => plan.seriesId), {
       fetchImpl: input.fetchImpl,
@@ -67,7 +66,6 @@ export async function loadOews(input: {
     });
     live = result.points;
     messages.push(...result.messages);
-    reached = result.ok;
   } catch {
     messages.push("The BLS public API could not be reached.");
   }
@@ -83,9 +81,10 @@ export async function loadOews(input: {
     const area = areas[plan.area];
     if (!area) continue;
     const slice = area.bySoc[plan.soc] ?? blankSlice(plan, input, retrievedAt);
-    const observed = reached ? live.get(plan.seriesId) : undefined;
     const saved = table.get(plan.seriesId);
-    const cited = citeMeasure(plan, observed ?? null, observed === undefined && !reached ? saved : observed ? null : saved, retrievedAt, input.areaName);
+    const sawLive = live.has(plan.seriesId);
+    const observed = sawLive ? live.get(plan.seriesId) ?? null : null;
+    const cited = citeMeasure(plan, observed, sawLive && observed ? null : saved, retrievedAt, input.areaName);
     slice[plan.measure] = cited.value;
     sources.push(cited.source);
     area.bySoc[plan.soc] = slice;
