@@ -25,11 +25,15 @@ export function LocalLaborMarket({
   onLocation,
   onReport,
   results,
+  dataYear = null,
+  ssaMode = false,
 }: {
   profile: VocationalProfile;
   onLocation: (location: VocationalProfile["location"]) => void;
   onReport?: (report: LiveReport | null) => void;
   results: FilterResult[];
+  dataYear?: string | null;
+  ssaMode?: boolean;
 }) {
   const [report, setReport] = useState<LiveReport | null>(null);
   const [status, setStatus] = useState("");
@@ -51,7 +55,7 @@ export function LocalLaborMarket({
     return list;
   }, [results]);
   const pastDots = profile.pastWork.map((work) => work.dot).filter(Boolean);
-  const lookupKey = [profile.caseId, place.zip, place.state, place.stateFips, place.cbsa, pastDots.join(",")].join("|");
+  const lookupKey = [profile.caseId, place.zip, place.state, place.stateFips, place.cbsa, pastDots.join(","), dataYear ?? "latest"].join("|");
   const lookupSeq = useRef(0);
 
   async function resolveAndLookup(refresh: boolean) {
@@ -74,6 +78,7 @@ export function LocalLaborMarket({
           socs,
           dots: pastDots,
           refresh,
+          dataYear,
         }),
       });
       const payload = await response.json();
@@ -93,9 +98,10 @@ export function LocalLaborMarket({
       setReport(payload);
       onReport?.(payload);
       const employment = payload.national?.bySoc?.[socs[0] ?? ""]?.employment;
-      setStatus(employment
-        ? `OEWS national employment is ${employment.source.origin}${payload.cached ? ", from cache" : ""}.`
-        : "Government sources returned. Some figures are not available.");
+      const yearNote = dataYear ? ` Requested year ${dataYear}.` : "";
+      setStatus(employment?.value != null
+        ? `OEWS national employment is ${employment.source.origin}${payload.cached ? ", from cache" : ""}.${yearNote}`
+        : `Government sources returned. Some figures are not available.${yearNote}`);
     } catch {
       setStatus("Live sources could not be completed. Workbook national DOT counts are unchanged.");
     } finally {
@@ -116,7 +122,7 @@ export function LocalLaborMarket({
     <section id="local-labor-summary" className="saas-card space-y-3">
       <h3 className="text-lg font-semibold">Local labor market</h3>
       <p className="text-sm text-ink/65">
-        The Dictionary of Occupational Titles (1991) and the Selected Characteristics of Occupations (1993) are static. BLS does not publish a job count for each DOT code. The DOT-level figure is a derived estimate from the existing workbook method. Live numbers are SOC-level OEWS employment and wages. {ONET_LITIGATION_NOTE}
+        The Dictionary of Occupational Titles (1991) and the Selected Characteristics of Occupations (1993) are static. BLS does not publish a job count for each DOT code. The DOT-level figure is a derived estimate from the existing workbook method. Live numbers are SOC-level OEWS employment and wages. {ssaMode ? "SSA mode. O*NET exertion, aptitude, and temperament are not used (EM-21065 REV 2)." : ONET_LITIGATION_NOTE} {dataYear ? `OEWS/ORS year requested: ${dataYear}.` : "OEWS/ORS year: latest published point."} Pull {report?.retrievedAt ? formatRetrieved(report.retrievedAt) : "not yet retrieved"}.
       </p>
       <div className="no-print grid sm:grid-cols-3 lg:grid-cols-6 gap-2">
         <Field label="Street" value={place.street} onChange={(street) => onLocation({ ...place, street })} />

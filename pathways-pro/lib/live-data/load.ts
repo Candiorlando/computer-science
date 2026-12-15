@@ -36,6 +36,7 @@ export type LiveQuery = {
   socs: string[];
   dots: string[];
   refresh: boolean;
+  dataYear?: string | null;
 };
 
 export async function loadHypoSources(
@@ -58,6 +59,7 @@ export async function loadHypoSources(
     areaName: query.areaName,
     bls: registered,
     census: Boolean(deps.env.CENSUS_API_KEY),
+    dataYear: query.dataYear ?? null,
   });
   const hit = await withCache(key, query.refresh, deps.now, () => buildReport({ ...query, socs }, deps, registered));
   return {
@@ -94,6 +96,7 @@ async function buildReport(
       apiKey: deps.env.BLS_API_KEY,
       now: deps.now,
       rows: deps.oewsRows,
+      dataYear: query.dataYear ?? null,
     }),
     loadOrs({
       soc: query.socs[0] ?? null,
@@ -101,6 +104,7 @@ async function buildReport(
       apiKey: deps.env.BLS_API_KEY,
       now: deps.now,
       rows: deps.oewsRows,
+      dataYear: query.dataYear ?? null,
     }),
     loadProjections({
       socs: query.socs.slice(0, 3),

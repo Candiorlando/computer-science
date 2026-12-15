@@ -47,10 +47,11 @@ export async function loadOews(input: {
   apiKey?: string;
   now: number;
   rows?: SnapshotRow[];
+  dataYear?: string | null;
 }): Promise<{ areas: Record<GeoKind, OewsArea | null>; sources: SourceRecord[]; messages: string[] }> {
   const registered = Boolean(input.apiKey);
   const plans = oewsPlans(input.socs, input.stateFips, input.cbsa, registered);
-  const year = new Date(input.now).getUTCFullYear();
+  const year = input.dataYear ? Number(input.dataYear) : new Date(input.now).getUTCFullYear();
   const messages: string[] = [];
   messages.push("OEWS annual figures use the May reference month.");
   if (!registered) {
@@ -61,8 +62,9 @@ export async function loadOews(input: {
     const result = await fetchBlsAnnual(plans.map((plan) => plan.seriesId), {
       fetchImpl: input.fetchImpl,
       apiKey: input.apiKey,
-      startYear: year - 2,
+      startYear: input.dataYear ? year : year - 2,
       endYear: year,
+      year: input.dataYear ?? null,
     });
     live = result.points;
     messages.push(...result.messages);
@@ -82,9 +84,11 @@ export async function loadOews(input: {
     if (!area) continue;
     const slice = area.bySoc[plan.soc] ?? blankSlice(plan, input, retrievedAt);
     const saved = table.get(plan.seriesId);
+    const savedForYear = saved && (!input.dataYear || saved.year === input.dataYear) ? saved : null;
     const sawLive = live.has(plan.seriesId);
     const observed = sawLive ? live.get(plan.seriesId) ?? null : null;
-    const cited = citeMeasure(plan, observed, sawLive && observed ? null : saved, retrievedAt, input.areaName);
+    const observedForYear = observed && (!input.dataYear || observed.year === input.dataYear) ? observed : null;
+    const cited = citeMeasure(plan, observedForYear, sawLive && observedForYear ? null : savedForYear, retrievedAt, input.areaName);
     slice[plan.measure] = cited.value;
     sources.push(cited.source);
     area.bySoc[plan.soc] = slice;
