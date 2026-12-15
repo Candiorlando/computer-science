@@ -1,12 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  applyObservation,
-  emptySlice,
-  planSeries,
-  type WageSlice,
-} from "@/lib/labor-market";
 import { countyArea, stateName } from "@/lib/labor-market-areas";
+import { loadHypoSources } from "@/lib/live-data/load";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,10 +15,9 @@ const Body = z.object({
   cbsa: z.string().max(5),
   areaName: z.string().max(120),
   socs: z.array(z.string()).max(12),
+  dots: z.array(z.string()).max(12).optional().default([]),
+  refresh: z.boolean().optional().default(false),
 });
-
-type BlsPoint = { year?: string; period?: string; value?: string };
-type BlsSeries = { seriesID: string; data?: BlsPoint[] };
 
 export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
@@ -31,61 +25,28 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Send a state, an optional metro code, and up to 12 SOC codes." }, { status: 400 });
   }
   const resolved = await resolveArea(parsed.data);
-  const { stateFips, cbsa, socs } = { ...parsed.data, ...resolved };
-  const plans = planSeries(socs, stateFips, cbsa || null);
-  const observations = new Map<string, { value: string | null; year: string | null }>();
-  const notes: string[] = [];
-  if (resolved.note) notes.push(resolved.note);
-  try {
-    for (let i = 0; i < plans.length; i += 24) {
-      const chunk = plans.slice(i, i + 24);
-      const response = await fetch("https://api.bls.gov/publicAPI/v2/timeseries/data/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          seriesid: chunk.map((item) => item.seriesId),
-          startyear: "2024",
-          endyear: "2025",
-          ...(process.env.BLS_API_KEY ? { registrationkey: process.env.BLS_API_KEY } : {}),
-        }),
-      });
-      if (!response.ok) {
-        notes.push(`BLS responded ${response.status}. Figures that were not returned are left blank.`);
-        break;
-      }
-      const body = (await response.json()) as { Results?: { series?: BlsSeries[] }; message?: string[] };
-      for (const message of body.message ?? []) {
-        if (/limit|error|invalid/i.test(message)) notes.push(message);
-      }
-      for (const series of body.Results?.series ?? []) {
-        const point = series.data?.find((item) => item.period === "A01") ?? series.data?.[0];
-        observations.set(series.seriesID, {
-          value: point?.value ?? null,
-          year: point?.year ?? null,
-        });
-      }
-    }
-  } catch {
-    notes.push("The BLS public API could not be reached. No local figures were filled in.");
-  }
-
-  const areas = {
-    national: buildArea("national", "0000000", "United States", plans, observations),
-    state: buildArea("state", stateFips, stateName(stateFips), plans, observations),
-    metropolitan: cbsa
-      ? buildArea("metropolitan", cbsa, resolved.areaName || `CBSA ${cbsa}`, plans, observations)
-      : null,
-  };
-  const year = areas.national.referenceYear ?? areas.state.referenceYear ?? areas.metropolitan?.referenceYear ?? null;
+  const report = await loadHypoSources(
+    {
+      stateFips: parsed.data.stateFips,
+      cbsa: resolved.cbsa || null,
+      areaName: resolved.areaName,
+      socs: parsed.data.socs,
+      dots: parsed.data.dots,
+      refresh: parsed.data.refresh,
+    },
+    {
+      fetchImpl: (url, init) => fetch(url, init),
+      now: Date.now(),
+      env: {
+        BLS_API_KEY: process.env.BLS_API_KEY,
+        CENSUS_API_KEY: process.env.CENSUS_API_KEY,
+      },
+    },
+  );
+  if (resolved.note) report.notes.unshift(resolved.note);
   return NextResponse.json({
-    source: "BLS Occupational Employment and Wage Statistics, public API, all industries",
-    referenceYear: year,
-    period: year ? `${year} annual` : null,
-    notes,
-    place: { cbsa, areaName: resolved.areaName, county: resolved.county ?? "" },
-    national: areas.national,
-    state: areas.state,
-    metropolitan: areas.metropolitan,
+    ...report,
+    place: { cbsa: resolved.cbsa, areaName: resolved.areaName, county: resolved.county ?? "", stateName: stateName(parsed.data.stateFips) },
   });
 }
 
@@ -119,29 +80,4 @@ async function resolveArea(input: z.infer<typeof Body>) {
   } catch {
     return fallback;
   }
-}
-
-function buildArea(
-  kind: "national" | "state" | "metropolitan",
-  code: string,
-  name: string,
-  plans: ReturnType<typeof planSeries>,
-  observations: Map<string, { value: string | null; year: string | null }>,
-) {
-  const bySoc: Record<string, WageSlice> = {};
-  const missing: string[] = [];
-  let referenceYear: string | null = null;
-  for (const plan of plans) {
-    if (plan.area !== kind) continue;
-    const slice = bySoc[plan.soc] ?? emptySlice();
-    const found = observations.get(plan.seriesId);
-    if (!found || found.value == null || found.value === "-" || found.value === "") {
-      missing.push(`${plan.soc} ${plan.measure}`);
-    } else {
-      applyObservation(slice, plan.measure, found.value);
-      if (found.year) referenceYear = found.year;
-    }
-    bySoc[plan.soc] = slice;
-  }
-  return { areaType: kind, areaCode: code, areaName: name, referenceYear, bySoc, missing };
 }

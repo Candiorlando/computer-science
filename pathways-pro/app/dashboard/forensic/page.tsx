@@ -37,7 +37,7 @@ const FORENSIC_SERVICES: ForensicService[] = [
       "FRE 702 — expert qualified by knowledge, skill, experience, training, or education; testimony based on sufficient facts and reliable methods, reliably applied.",
       "Daubert v. Merrell Dow (509 U.S. 579) / Kumho Tire — methodology tested, peer-reviewed, known error rate, generally accepted. Frye general-acceptance standard in Frye jurisdictions (e.g., IL, NY, PA as applicable).",
       "Objective record review — all medical records, FCE results, IEP/school records, employment and earnings records (W-2 / tax transcripts) itemized with source notes.",
-      "DOT + Selected Characteristics of Occupations, crosswalked to O*NET; worker-trait transferability methodology documented step-by-step.",
+      "DOT (1991) and Selected Characteristics of Occupations (1993), bridged with the 2018 SOC. O*NET exertion, aptitude, and temperament are not used.",
       "Standardized instruments with published norms only (WAIS-IV, WRAT-5) — scores reported with norm tables cited.",
       "ABVE Code of Ethics — objectivity, opinions within scope of expertise, no contingency-fee arrangements.",
     ],
@@ -79,7 +79,7 @@ const FORENSIC_SERVICES: ForensicService[] = [
       "FRE 702/703/705 — opinions based on facts of record or facts experts in the field reasonably rely on; basis disclosable on cross.",
       "Rule 26 report is the ceiling — no new opinions at deposition that were not disclosed in the written report.",
       "Testimony list (prior 4 years) and compensation disclosure current and produced on request.",
-      "Methodology terms defined in plain language for the finder of fact — DOT, O*NET, OEWS, ORS, and the capacity model used.",
+      "Methodology terms defined in plain language for the finder of fact — DOT, SCO, SOC, OEWS, ORS, and the capacity model used.",
       "ABVE Code of Ethics — no advocacy; the opinion serves the trier of fact, not the retaining party.",
     ],
   },
@@ -127,7 +127,7 @@ const DEPOSITION_CHECKLIST = [
   "Every opinion traceable to a record, a dataset, or a named methodology — no 'experience tells me' as the sole basis.",
   "Methodology matches what you have published/testified before — inconsistency is the first cross-examination attack.",
   "File organized: records reviewed log, labor-market survey notes, instrument protocols, and raw scores available for inspection.",
-  "Prepared to define DOT, O*NET, OEWS, ORS, and your capacity model in plain language for the finder of fact.",
+  "Prepared to define DOT, SCO, SOC, OEWS, ORS, and your capacity model in plain language for the finder of fact.",
   "No opinions beyond vocational scope — medical causation and psychiatric diagnosis stay with the physicians.",
 ];
 
@@ -201,8 +201,8 @@ export default function ForensicPracticePage() {
           <div className="text-2xl" aria-hidden>📊</div>
           <h2 className="font-semibold mt-1">Labor Market Data</h2>
           <p className="text-sm text-ink/75 mt-1">
-            Standardized sources — DOT / O*NET, BLS OEWS and ORS, state LMI,
-            and documented employer surveys — to establish that specific jobs
+            Standardized sources — DOT and SCO, the 2018 SOC, BLS OEWS and ORS,
+            and the Occupational Outlook Handbook — to establish that jobs
             exist at specific wages in the relevant geography.
           </p>
         </article>

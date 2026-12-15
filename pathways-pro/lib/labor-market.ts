@@ -1,5 +1,5 @@
 // Local labor-market lookup from public BLS OEWS series and the
-// public O*NET DOT crosswalk. Missing BLS values stay blank.
+// 2018 SOC bridge from DOT titles. Missing BLS values stay blank.
 
 import crosswalkFile from "../data/dot-soc-crosswalk.json";
 import { jobs, type JobRow, type PastWork } from "./hypo-filter";

@@ -502,7 +502,7 @@ export function filterHypothetical(
     precludedAll: Boolean(precluded),
     reason: precluded
       ? precluded
-      : `${within.length} occupations fall inside this hypothetical, across ${byExertion.filter((row) => row.tally.withinCount > 0).length} exertional levels and ${bySvp.filter((row) => row.tally.withinCount > 0).length} SVP levels. The tables below still list every level. National figures are 2024 workbook counts, not a new survey.`,
+      : `${within.length} occupations fall inside this hypothetical, across ${byExertion.filter((row) => row.tally.withinCount > 0).length} exertional levels and ${bySvp.filter((row) => row.tally.withinCount > 0).length} SVP levels. The tables below still list every level. DOT-level job figures are derived estimates, not BLS-published DOT counts.`,
     pastWork,
     otherWork,
     otherCount: within.length,

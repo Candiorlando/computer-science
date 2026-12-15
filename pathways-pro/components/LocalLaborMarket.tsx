@@ -1,63 +1,40 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   STATE_FIPS,
   primarySoc,
   socsForDot,
   transferableOccupations,
 } from "@/lib/labor-market";
+import type { LiveReport } from "@/lib/live-data/load";
+import { formatReference, formatRetrieved, originLabel, type Cited } from "@/lib/live-data/source";
 import { type FilterResult, type JobRow, type VocationalProfile } from "@/lib/hypo-filter";
-
-type Slice = {
-  employment: number | null;
-  p10: number | null;
-  p25: number | null;
-  median: number | null;
-  p75: number | null;
-  p90: number | null;
-};
-
-type AreaBlock = {
-  areaType: string;
-  areaCode: string;
-  areaName: string;
-  referenceYear: string | null;
-  bySoc: Record<string, Slice>;
-};
-
-type Lookup = {
-  source: string;
-  referenceYear: string | null;
-  period: string | null;
-  notes: string[];
-  national: AreaBlock | null;
-  state: AreaBlock | null;
-  metropolitan: AreaBlock | null;
-};
 
 type GeoView = "all" | "national" | "state" | "metropolitan";
 type ListedJob = { dot: string; title: string; national: number | null };
 
 const money = (value: number | null) =>
-  value == null ? "Not published" : value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  value == null ? "not available" : value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const count = (value: number | null) =>
-  value == null ? "Not published" : value.toLocaleString("en-US");
+  value == null ? "not available" : value.toLocaleString("en-US");
 
 export function LocalLaborMarket({
   profile,
   onLocation,
+  onReport,
   results,
 }: {
   profile: VocationalProfile;
   onLocation: (location: VocationalProfile["location"]) => void;
+  onReport?: (report: LiveReport | null) => void;
   results: FilterResult[];
 }) {
-  const [lookup, setLookup] = useState<Lookup | null>(null);
+  const [report, setReport] = useState<LiveReport | null>(null);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<GeoView>("all");
-  const [sortBy, setSortBy] = useState<"national" | "title">("national");
+  const sortBy = "national" as const;
   const place = profile.location;
   const transfer = useMemo(() => transferableOccupations(profile.pastWork), [profile.pastWork]);
   const canDo = useMemo(() => {
@@ -72,12 +49,16 @@ export function LocalLaborMarket({
     }
     return list;
   }, [results]);
+  const pastDots = profile.pastWork.map((work) => work.dot).filter(Boolean);
+  const lookupKey = [profile.caseId, place.zip, place.state, place.stateFips, place.cbsa, pastDots.join(",")].join("|");
+  const lookupSeq = useRef(0);
 
-  async function resolveAndLookup() {
+  async function resolveAndLookup(refresh: boolean) {
+    const seq = ++lookupSeq.current;
     setBusy(true);
-    setStatus("");
+    setStatus(refresh ? "Refreshing government sources…" : "");
     try {
-      const socs = uniqueSocs(profile.pastWork.map((work) => work.dot), transfer.jobs, canDo);
+      const socs = uniqueSocs(pastDots, transfer.jobs, canDo);
       const response = await fetch("/api/labor-market", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -90,9 +71,12 @@ export function LocalLaborMarket({
           cbsa: place.cbsa,
           areaName: place.areaName,
           socs,
+          dots: pastDots,
+          refresh,
         }),
       });
       const payload = await response.json();
+      if (seq !== lookupSeq.current) return;
       if (!response.ok) {
         setStatus(payload.error || "Local lookup failed.");
         return;
@@ -105,23 +89,35 @@ export function LocalLaborMarket({
           county: payload.place.county || place.county,
         });
       }
-      setLookup(payload);
-      setStatus(socs.length ? `Looked up ${socs.length} SOC groups.` : "No SOC codes to look up.");
+      setReport(payload);
+      onReport?.(payload);
+      const employment = payload.national?.bySoc?.[socs[0] ?? ""]?.employment;
+      setStatus(employment
+        ? `OEWS national employment is ${employment.source.origin}${payload.cached ? ", from cache" : ""}.`
+        : "Government sources returned. Some figures are not available.");
     } catch {
-      setStatus("Local lookup could not be completed. National workbook counts are unchanged.");
+      setStatus("Live sources could not be completed. Workbook national DOT counts are unchanged.");
     } finally {
       setBusy(false);
     }
   }
 
+  useEffect(() => {
+    void resolveAndLookup(false);
+    // Reload when the case location or past-work codes change. Refresh is manual.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lookupKey]);
+
+  const primary = pastDots[0] ? primarySoc(pastDots[0])?.soc : undefined;
+  const primaryEmployment = primary ? report?.national?.bySoc[primary]?.employment : undefined;
+
   return (
     <section id="local-labor-summary" className="saas-card space-y-3">
       <h3 className="text-lg font-semibold">Local labor market</h3>
       <p className="text-sm text-ink/65">
-        The demo case has no street address. Chicago, Cook County, Illinois, ZIP 60601 is the sample location and can be changed. Add a street when you want the county and metro looked up from that address.
-        Every local figure is BLS OEWS for the SOC group, which is broader than a DOT code. A blank wage means BLS did not publish it.
+        The Dictionary of Occupational Titles (1991) and the Selected Characteristics of Occupations (1993) are static. BLS does not publish a job count for each DOT code. The DOT-level figure is a derived estimate from the existing workbook method. Live numbers are SOC-level OEWS employment and wages. O*NET exertion, aptitude, and temperament are not used.
       </p>
-      <div className="grid sm:grid-cols-3 lg:grid-cols-6 gap-2">
+      <div className="no-print grid sm:grid-cols-3 lg:grid-cols-6 gap-2">
         <Field label="Street" value={place.street} onChange={(street) => onLocation({ ...place, street })} />
         <Field label="ZIP" value={place.zip} onChange={(zip) => onLocation({ ...place, zip })} />
         <Field label="City" value={place.city} onChange={(city) => onLocation({ ...place, city })} />
@@ -130,57 +126,107 @@ export function LocalLaborMarket({
         <Field label="CBSA" value={place.cbsa} onChange={(cbsa) => onLocation({ ...place, cbsa })} />
         <Field label="Area name" value={place.areaName} onChange={(areaName) => onLocation({ ...place, areaName })} />
       </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="grad-tealblue text-white font-semibold px-4 py-2 rounded-md text-sm" onClick={resolveAndLookup} disabled={busy}>
-          {busy ? "Looking up…" : "Look up local market"}
+      <div className="no-print flex flex-wrap gap-2">
+        <button type="button" className="grad-tealblue text-white font-semibold px-4 py-2 rounded-md text-sm" onClick={() => resolveAndLookup(true)} disabled={busy}>
+          {busy ? "Refreshing…" : "Refresh data"}
         </button>
         <button type="button" className="px-4 py-2 rounded-md text-sm border border-ink/15" onClick={() => window.print()}>
-          Print local summary
+          Print / Save as PDF
         </button>
       </div>
-      <p className="text-xs text-ink/55">Workbook national DOT counts are shown for every occupation. One BLS lookup covers up to 12 SOC groups: past work, then transferable skills, then the largest national counts inside the hypotheticals.</p>
-      <div className="flex flex-wrap gap-2 items-center text-sm">
+      {status ? <p className="text-sm" data-source-status="summary">{status}</p> : null}
+      {primaryEmployment ? (
+        <p className="text-sm" data-source-status="oews">
+          OEWS {primary} national employment: {primaryEmployment.value == null ? "not available" : primaryEmployment.value.toLocaleString("en-US")} · {primaryEmployment.source.origin} · {primaryEmployment.source.referencePeriod ?? "period not returned"} · retrieved {formatRetrieved(primaryEmployment.source.retrievedAt)}
+          {" "}<a className="underline" href={primaryEmployment.source.url}>BLS series</a>
+        </p>
+      ) : null}
+      {report ? <SourcePanels report={report} primary={primary} /> : null}
+      <div className="no-print flex flex-wrap gap-2 items-center text-sm">
         <span className="text-ink/60">View</span>
         {(["all", "national", "state", "metropolitan"] as GeoView[]).map((id) => (
           <button key={id} type="button" className={`px-3 py-1 rounded-md border ${view === id ? "bg-ink text-white border-ink" : "border-ink/15"}`} onClick={() => setView(id)}>
             {id === "all" ? "National, state, and metro" : id === "national" ? "National" : id === "state" ? "State" : "Local metro"}
           </button>
         ))}
-        <label className="ml-2">
-          Sort{" "}
-          <select value={sortBy} onChange={(e) => setSortBy(e.target.value as "national" | "title")} className="border border-ink/15 rounded-md px-2 py-1">
-            <option value="national">National job count</option>
-            <option value="title">Title</option>
-          </select>
-        </label>
       </div>
-      {status ? <p className="text-sm">{status}</p> : null}
-      {lookup ? (
-        <p className="text-sm">
-          BLS source: {lookup.source}. Reference year: {lookup.period ?? "not returned"}.
-          National area: {lookup.national?.areaName ?? "United States"}.
-          State: {lookup.state?.areaName}. Metropolitan area: {lookup.metropolitan?.areaName ?? "not resolved"}.
-        </p>
-      ) : (
-        <p className="text-sm text-ink/60">BLS national, state, and metro cells stay blank until you look up the market. Workbook national DOT counts are already filled in.</p>
-      )}
-      {lookup?.notes.map((note) => <p key={note} className="text-sm">{note}</p>)}
       {results.map((result) => (
         <article key={result.id} className="space-y-3 text-sm border-t border-ink/10 pt-3">
           <h4 className="font-semibold">{result.label}: national economy</h4>
           <p>
             {result.otherCount.toLocaleString("en-US")} occupations and {result.nationalTotal.toLocaleString("en-US")} jobs inside this hypothetical.
-            Source: 2024 workbook national DOT estimates. This is the national-economy total for testimony. State and metro figures are not added to it.
+            Derived DOT-level estimate from the existing workbook method, not a BLS-published DOT count.{" "}
+            <a className="underline" href={report?.dot.url ?? "https://www.dol.gov/agencies/oalj/PUBLIC/DOT/REFERENCES/DOTPARTS"}>Official DOT</a>.
+            State and metro OEWS figures are not added to this total.
           </p>
-          <Group title="1. Past relevant work" jobs={result.pastWork.map((work) => ({ dot: work.dot, title: work.title, national: work.national }))} lookup={lookup} view={view} sortBy={sortBy} />
-          <Group title="2. Work the client can do under this hypothetical" jobs={result.otherWork.filter((job) => job.withinHypothetical)} lookup={lookup} view={view} sortBy={sortBy} />
+          <Group title="1. Past relevant work" jobs={result.pastWork.map((work) => ({ dot: work.dot, title: work.title, national: work.national }))} report={report} view={view} sortBy={sortBy} />
+          <Group title="2. Work the client can do under this hypothetical" jobs={result.otherWork.filter((job) => job.withinHypothetical)} report={report} view={view} sortBy={sortBy} />
           <div>
             <h4 className="font-semibold">3. Transferable-skills occupations</h4>
             <p className="text-ink/70">{transfer.note}</p>
-            <Group title="" jobs={transfer.jobs} lookup={lookup} view={view} sortBy={sortBy} />
+            <Group title="" jobs={transfer.jobs} report={report} view={view} sortBy={sortBy} />
           </div>
         </article>
       ))}
+      <References report={report} />
+    </section>
+  );
+}
+
+function SourcePanels({ report, primary }: { report: LiveReport; primary?: string }) {
+  const outlookKey = primary ? primary.replace(/(\d{2})-(\d{4}).*/, "$1-$2").slice(0, 7) : "";
+  const projectionEntry = report.outlook[outlookKey] ?? Object.values(report.outlook)[0];
+  const showsStrength = report.ors.some((entry) => entry.item.group === "Strength");
+  return (
+    <div className="space-y-3 text-sm">
+      {report.notes.map((note) => <p key={note}>{note}</p>)}
+      <p>
+        CES baseline, total nonfarm, thousands of jobs: {report.ces.value == null ? "not available" : report.ces.value.toLocaleString("en-US")}. {originLabel(report.ces.source)}.{" "}
+        <a className="underline" href={report.ces.source.url}>Current Employment Statistics</a>. No occupational detail.
+      </p>
+      <p>
+        County Business Patterns, state, all industries: {report.cbp.value == null ? "not available" : report.cbp.value.toLocaleString("en-US")}. {originLabel(report.cbp.source)}.{" "}
+        <a className="underline" href={report.cbp.source.url}>Census CBP</a>. Not an occupation count.
+      </p>
+      {report.ors.length ? (
+        <div>
+          <h4 className="font-semibold">Occupational Requirements Survey</h4>
+          {showsStrength ? (
+            <p>ORS “light” means lifting up to 25 pounds. SSA light work is lifting no more than 20 pounds.</p>
+          ) : null}
+          <ul>
+            {report.ors.map((entry) => (
+              <li key={entry.item.id}>
+                {entry.item.group}: {entry.item.label} — {entry.cited.value == null ? "not available" : `${entry.cited.value}%`}
+                {entry.item.group === "Strength" ? " ORS light is up to 25 lb; SSA light is 20 lb." : ""}{" "}
+                <a className="underline" href={entry.cited.source.url}>{entry.cited.source.referencePeriod ?? "series"}</a>
+                {" "}({originLabel(entry.cited.source)}, retrieved {formatRetrieved(entry.cited.source.retrievedAt)})
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {projectionEntry ? (
+        <p>
+          Occupational Outlook Handbook {projectionEntry.base.source.referencePeriod ?? ""}: base employment {count(projectionEntry.base.value)}, projected {count(projectionEntry.projected.value)}, change {projectionEntry.percentChange.value == null ? "not available" : `${projectionEntry.percentChange.value}%`}, annual openings {count(projectionEntry.openings.value)}.{" "}
+          <a className="underline" href={projectionEntry.base.source.url}>OOH profile</a>. {originLabel(projectionEntry.base.source)}. Retrieved {formatRetrieved(projectionEntry.base.source.retrievedAt)}.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function References({ report }: { report: LiveReport | null }) {
+  const references = report?.references ?? [];
+  if (!references.length) return null;
+  return (
+    <section id="hypo-references" className="space-y-2 text-sm border-t border-ink/10 pt-3">
+      <h3 className="text-lg font-semibold">References</h3>
+      <ol className="list-decimal pl-5 space-y-1">
+        {references.map((source) => (
+          <li key={source.id}>{formatReference(source)}</li>
+        ))}
+      </ol>
     </section>
   );
 }
@@ -193,7 +239,7 @@ function uniqueSocs(pastDots: string[], transfer: JobRow[], canDo: JobRow[]): st
     const soc = primarySoc(dot)?.soc;
     if (!soc || socs.includes(soc)) continue;
     socs.push(soc);
-    if (socs.length === 12) break;
+    if (socs.length === 8) break;
   }
   return socs;
 }
@@ -201,13 +247,13 @@ function uniqueSocs(pastDots: string[], transfer: JobRow[], canDo: JobRow[]): st
 function Group({
   title,
   jobs,
-  lookup,
+  report,
   view,
   sortBy,
 }: {
   title: string;
   jobs: ListedJob[];
-  lookup: Lookup | null;
+  report: LiveReport | null;
   view: GeoView;
   sortBy: "national" | "title";
 }) {
@@ -217,37 +263,40 @@ function Group({
   );
   const areas = (
     [
-      ["national", "National", lookup?.national ?? null],
-      ["state", "State", lookup?.state ?? null],
-      ["metropolitan", "Metro", lookup?.metropolitan ?? null],
+      ["national", "National OEWS", report?.national ?? null],
+      ["state", "State OEWS", report?.state ?? null],
+      ["metropolitan", "Local OEWS", report?.metropolitan ?? null],
     ] as const
   ).filter(([id]) => view === "all" || view === id);
   return (
     <div>
       {title ? <h4 className="font-semibold">{title}</h4> : null}
       {ordered.length === 0 ? <p className="text-ink/55">None.</p> : (
-        <div className="overflow-x-auto max-h-80 mt-1">
+        <div className="overflow-x-auto max-h-80 mt-1 print:max-h-none print:overflow-visible">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-ink/15">
                 <th className="py-1 pr-3">Occupation</th>
-                <th className="py-1 pr-3">National DOT jobs, 2024 workbook</th>
-                {areas.map(([id, label]) => <th key={id} className="py-1 pr-3">{label} OEWS</th>)}
+                <th className="py-1 pr-3">Derived DOT-level estimate</th>
+                {areas.map(([id, label]) => <th key={id} className="py-1 pr-3">{label}</th>)}
               </tr>
             </thead>
             <tbody>
-              {ordered.map((job) => {
+              {ordered.slice(0, 40).map((job) => {
                 const links = job.dot ? socsForDot(job.dot) : [];
                 const soc = links[0];
                 return (
                   <tr key={`${title}-${job.dot}-${job.title}`} className="border-b border-ink/5 align-top">
                     <td className="py-1 pr-3">
                       {job.title}{job.dot ? ` · DOT ${job.dot}` : ""}
-                      {soc ? <div className="text-ink/55">SOC {soc.soc}. Broader than this DOT, so OEWS counts are estimates.{links.length > 1 ? ` Also ${links.slice(1).map((item) => item.soc).join(", ")}.` : ""}</div> : <div className="text-ink/55">No public O*NET-SOC crosswalk.</div>}
+                      {soc ? <div className="text-ink/55">2018 SOC {soc.soc}. OEWS counts this whole group, not this DOT code.{links.length > 1 ? ` Also ${links.slice(1).map((item) => item.soc).join(", ")}.` : ""}</div> : <div className="text-ink/55">No 2018 SOC crosswalk for this DOT code.</div>}
                     </td>
-                    <td className="py-1 pr-3">{job.national == null ? "Not in workbook" : job.national.toLocaleString("en-US")}</td>
+                    <td className="py-1 pr-3">
+                      {job.national == null ? "not available" : job.national.toLocaleString("en-US")}
+                      <div className="text-ink/55">Derived from the workbook method. Inputs: live SOC OEWS, the 2018 SOC crosswalk, and this stored allocation. <a className="underline" href={report?.derivedDot.url ?? "https://www.bls.gov/oes/"}>OEWS</a></div>
+                    </td>
                     {areas.map(([id, label, area]) => (
-                      <td key={id} className="py-1 pr-3"><AreaCell label={label} area={area} soc={soc?.soc ?? ""} lookedUp={Boolean(lookup)} /></td>
+                      <td key={id} className="py-1 pr-3"><AreaCell label={label} area={area} soc={soc?.soc ?? ""} /></td>
                     ))}
                   </tr>
                 );
@@ -260,16 +309,24 @@ function Group({
   );
 }
 
-function AreaCell({ label, area, soc, lookedUp }: { label: string; area: AreaBlock | null; soc: string; lookedUp: boolean }) {
-  if (!lookedUp) return <span>Not looked up</span>;
+function AreaCell({ label, area, soc }: { label: string; area: LiveReport["national"]; soc: string }) {
   if (!area) return <span>{label}: not resolved.</span>;
-  if (!soc) return <span>Not requested</span>;
+  if (!soc) return <span>not available</span>;
   const slice = area.bySoc[soc];
-  if (!slice) return <span>{area.areaName}: not in this lookup.</span>;
+  if (!slice) return <span>{area.areaName}: not available</span>;
   return (
     <span>
-      {area.areaName}, {area.referenceYear ?? "year not returned"}: employment {count(slice.employment)}; annual wages 10th {money(slice.p10)}, 25th {money(slice.p25)}, median {money(slice.median)}, 75th {money(slice.p75)}, 90th {money(slice.p90)}.
+      {area.areaName}. Employment <CitedFigure cited={slice.employment} kind="count" />. Median annual wage <CitedFigure cited={slice.median} kind="money" />.
     </span>
+  );
+}
+
+function CitedFigure({ cited, kind }: { cited?: Cited<number>; kind: "count" | "money" }) {
+  if (!cited || cited.value == null) return <span>not available</span>;
+  return (
+    <a className="underline" href={cited.source.url}>
+      {kind === "money" ? money(cited.value) : count(cited.value)}
+    </a>
   );
 }
 
@@ -281,4 +338,3 @@ function Field({ label, value, onChange }: { label: string; value: string; onCha
     </label>
   );
 }
-
