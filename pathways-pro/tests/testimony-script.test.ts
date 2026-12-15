@@ -48,9 +48,25 @@ test("the SSA script cites SSR 24-3p and leaves O*NET out of the hearing", () =>
   assert.equal(SSR_24_3P.includes("https://www.ssa.gov/OP_Home/rulings/di/02/SSR2024-03-di-02.html"), true);
 });
 
+test("a precluded hypothetical keeps the no-work finding", () => {
+  const facts = blankFacts("ssa-hearing", "VR-DEMO-0002");
+  facts.hypotheticals = [{
+    label: "Hypothetical 1",
+    wording: "Off task above the usual tolerance.",
+    offTask: "15",
+    absences: "0",
+    jobs: [],
+    finding: "Off-task behavior above 10% exceeds what competitive unskilled work customarily tolerates, so the hypothetical precludes work.",
+  }];
+  const text = buildTestimonyScript(facts);
+  assert.match(text, /precludes work/);
+  assert.equal(text.includes("[FILL IN] This hypothetical has no saved occupations."), false);
+});
+
 test("a model draft that adds a number is rejected", () => {
   const source = buildTestimonyScript(blankFacts("labor-market-analysis", "VR-1"));
   assert.equal(scriptStaysInsideFacts(source, source), true);
   assert.equal(scriptStaysInsideFacts(source, source.replace("[FILL IN]", "CRC 12345")), false);
+  assert.equal(scriptStaysInsideFacts(source, source.replace("20 pounds", "15 pounds")), false);
   assert.equal(scriptStaysInsideFacts(source, "A new opinion."), false);
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   TESTIMONY_TITLES,
   TESTIMONY_WATERMARK,
@@ -51,6 +51,8 @@ export function TestimonyScriptPanel({
   facts: TestimonyFacts;
 }) {
   const id = storageId(caseId, kind, requestId);
+  const idRef = useRef(id);
+  idRef.current = id;
   const [script, setScript] = useState<StoredScript | null>(null);
   const [status, setStatus] = useState("");
 
@@ -64,12 +66,14 @@ export function TestimonyScriptPanel({
   }
 
   async function draft() {
+    const draftId = id;
     setStatus("Drafting from this case…");
     const response = await fetch("/api/testimony-script", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ facts }),
     });
+    if (idRef.current !== draftId) return;
     const payload = await response.json();
     if (!response.ok) {
       const fallback = buildTestimonyScript(facts);

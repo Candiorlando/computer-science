@@ -58,7 +58,7 @@ function hypotheticalsFrom(saved: SavedHypo | null): TestimonyHypothetical[] {
     const absences = item.limits?.absencesPerMonth == null ? "" : String(item.limits.absencesPerMonth);
     try {
       const result = filterHypothetical(saved.profile as VocationalProfile, item as Hypothetical);
-      const jobs = result.otherWork.filter((job) => job.withinHypothetical).slice(0, 8).map((job) => ({
+      const jobs = result.precludedAll ? [] : result.otherWork.filter((job) => job.withinHypothetical).slice(0, 8).map((job) => ({
         title: job.title,
         dot: job.dot,
         national: job.national == null ? "" : `${job.national} derived`,
@@ -66,7 +66,14 @@ function hypotheticalsFrom(saved: SavedHypo | null): TestimonyHypothetical[] {
         skill: skillFromSvp(job.svp),
         svp: String(job.svp),
       }));
-      return { label: item.label ?? "", wording: item.wording ?? "", offTask, absences, jobs };
+      return {
+        label: item.label ?? "",
+        wording: item.wording ?? "",
+        offTask,
+        absences,
+        jobs,
+        finding: result.precludedAll ? result.reason : "",
+      };
     } catch {
       return { label: item.label ?? "", wording: item.wording ?? "", offTask, absences, jobs: [] };
     }

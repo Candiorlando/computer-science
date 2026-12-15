@@ -33,7 +33,7 @@ export function isTestimonyKind(value: string): value is TestimonyKind {
 }
 
 export type TestimonyJob = { title: string; dot: string; national: string; exertion: string; skill: string; svp: string };
-export type TestimonyHypothetical = { label: string; wording: string; offTask: string; absences: string; jobs: TestimonyJob[] };
+export type TestimonyHypothetical = { label: string; wording: string; offTask: string; absences: string; jobs: TestimonyJob[]; finding?: string };
 
 export type TestimonyFacts = {
   kind: TestimonyKind;
@@ -216,7 +216,7 @@ export function buildTestimonyScript(facts: TestimonyFacts): string {
       facts.hypotheticals.length
         ? facts.hypotheticals.map((item, index) => [
           `Hypothetical ${index + 1}. ${filled(item.label)}. ${filled(item.wording)}`,
-          item.jobs.length ? item.jobs.map((job) => `- ${jobLine(job)}`).join("\n") : "- [FILL IN] This hypothetical has no saved occupations.",
+          item.jobs.length ? item.jobs.map((job) => `- ${jobLine(job)}`).join("\n") : item.finding ? `- ${item.finding}` : "- [FILL IN] This hypothetical has no saved occupations.",
           `Off-task tolerance: ${filled(item.offTask)}. Absences per month: ${filled(item.absences)}.`,
         ].join("\n")).join("\n")
         : "Hypotheticals 1–n: [FILL IN] No Hypo Filter result is saved on this case.",
@@ -249,6 +249,6 @@ export function scriptStaysInsideFacts(source: string, candidate: string): boole
   const sourceFills = source.split("[FILL IN]").length - 1;
   const candidateFills = candidate.split("[FILL IN]").length - 1;
   if (candidateFills < sourceFills) return false;
-  const numbers = candidate.match(/\d{3,}/g) ?? [];
+  const numbers = candidate.match(/\d+/g) ?? [];
   return numbers.every((value) => source.includes(value));
 }
