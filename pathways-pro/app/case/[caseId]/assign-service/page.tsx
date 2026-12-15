@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { loadSession } from "@/lib/session";
 import type { CounselorUser } from "@/lib/users";
-import { CLIENTS } from "@/lib/users";
+import { findClientByCaseId } from "@/lib/users";
 import {
   appendServiceRequest,
   newServiceRequestId,
@@ -61,7 +61,7 @@ export default function AssignServicePage() {
   }, [router]);
 
   const client = useMemo(
-    () => Object.values(CLIENTS).find((c) => c.caseId === caseId),
+    () => findClientByCaseId(caseId),
     [caseId],
   );
 

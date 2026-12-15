@@ -5,7 +5,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { loadSession } from "@/lib/session";
 import type { CounselorUser } from "@/lib/users";
-import { CLIENTS } from "@/lib/users";
+import { findClientByCaseId } from "@/lib/users";
 import { loadCaseNotes, notesForClient } from "@/lib/case-notes";
 import { CaseNotesPanel } from "@/components/CaseNotesPanel";
 import {
@@ -71,7 +71,7 @@ function CaseFileInner() {
   }, [router, caseId]);
 
   const client = useMemo(
-    () => Object.values(CLIENTS).find((c) => c.caseId === caseId),
+    () => findClientByCaseId(caseId),
     [caseId],
   );
 
@@ -106,7 +106,8 @@ function CaseFileInner() {
           </span>
         </div>
         <p className="text-ink/65 text-sm mt-1">
-          <span className="font-mono">{client.caseId}</span> · DOB {client.dob} ·
+          <span className="font-mono">{client.caseId}</span>
+          {client.dob ? ` · DOB ${client.dob}` : ""} ·
           Goal: <strong>{client.goal}</strong>
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -116,7 +117,24 @@ function CaseFileInner() {
           >
             🤝 Assign service to client
           </Link>
+          <Link
+            href={`/dashboard/forensic?case=${encodeURIComponent(caseId)}`}
+            className="border border-ink/20 text-sm font-semibold px-4 py-2 rounded-md"
+          >
+            Open Hypo Filter
+          </Link>
         </div>
+        <dl className="mt-3 text-sm text-ink/70 grid sm:grid-cols-2 gap-x-4 gap-y-1">
+          {client.caseKind ? <div>Case type: {client.caseKind === "forensic" ? `Forensic${client.goal ? ` · ${client.goal}` : ""}` : "Vocational rehabilitation"}</div> : null}
+          {client.claimNumber ? <div>Claim number: {client.claimNumber}</div> : null}
+          {client.referralSource ? <div>Referral: {client.referralSource}</div> : null}
+          {client.location?.zip || client.location?.city ? (
+            <div>Location: {[client.location.city, client.location.state, client.location.zip].filter(Boolean).join(", ")}</div>
+          ) : null}
+          {client.contactEmail ? <div>Email: {client.contactEmail}</div> : client.caseKind ? <div>No client email on file.</div> : null}
+          {client.emailStatus === "opted-in-not-sent" ? <div>Portal invite was requested and has not been sent.</div> : null}
+          {client.emailStatus === "not-requested" ? <div>No client email was sent.</div> : null}
+        </dl>
       </header>
 
       <div className="flex flex-wrap gap-2 border-b border-ink/10 pb-2">
@@ -204,7 +222,7 @@ function OverviewTab({
   client,
 }: {
   caseId: string;
-  client: { name: string; goal: string; progress: number; counselorName: string; nextAppt: string; email: string };
+  client: { name: string; goal: string; progress: number; counselorName: string; nextAppt: string; email: string; contactEmail?: string };
 }) {
   const progress = buildProgress(caseId);
   return (
@@ -231,7 +249,7 @@ function OverviewTab({
       <div className="grid sm:grid-cols-2 gap-3">
         <KV label="Assigned counselor" value={client.counselorName} />
         <KV label="Next appointment" value={client.nextAppt} />
-        <KV label="Client email" value={client.email} />
+        <KV label="Client email" value={client.contactEmail || "No email on file"} />
         <KV label="Total actions logged" value={String(progress.totalActions)} />
       </div>
 

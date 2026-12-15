@@ -58,7 +58,9 @@ export default function CaseloadPage() {
       (c) =>
         c.name.toLowerCase().includes(q) ||
         c.caseId.toLowerCase().includes(q) ||
-        c.goal.toLowerCase().includes(q),
+        c.goal.toLowerCase().includes(q) ||
+        (c.claimNumber ?? "").toLowerCase().includes(q) ||
+        (c.phone ?? "").toLowerCase().includes(q),
     );
   }, [user, sortKey, query]);
 
@@ -75,6 +77,9 @@ export default function CaseloadPage() {
             {clients.length} active client{clients.length === 1 ? "" : "s"}
           </h1>
         </div>
+        <Link href="/caseload/new" className="grad-tealblue text-white text-sm font-semibold px-4 py-2 rounded-md">
+          New case
+        </Link>
         <input
           type="search"
           role="searchbox"
@@ -144,7 +149,7 @@ export default function CaseloadPage() {
                   >
                     {c.name}
                   </Link>
-                  <div className="text-xs text-ink/50">DOB {c.dob}</div>
+                  {c.dob ? <div className="text-xs text-ink/50">DOB {c.dob}</div> : null}
                 </td>
                 <td className="px-4 py-3 text-ink/80">{c.goal}</td>
                 <td className="px-4 py-3">

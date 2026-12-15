@@ -41,6 +41,16 @@ export interface ClientUser {
   progress: number;
   role: "client";
   nextAppt: string;
+  phone?: string;
+  contactEmail?: string;
+  caseKind?: "vocational-rehabilitation" | "forensic";
+  forensicSubtype?: "ssa-ve" | "workers-comp" | "personal-injury" | "ltd" | "family-law";
+  referralSource?: string;
+  claimNumber?: string;
+  location?: { street: string; zip: string; city: string; county: string; state: string };
+  dates?: { referral?: string; onset?: string; hearing?: string; due?: string };
+  emailClient?: boolean;
+  emailStatus?: "not-requested" | "opted-in-not-sent";
 }
 
 export type BusinessScopeRole = "hr_director" | "risk_manager" | "adjuster" | "attorney";
@@ -766,6 +776,16 @@ function saveSignups(signups: Record<string, ClientUser>) {
 
 export function getAllClients(): Record<string, ClientUser> {
   return { ...CLIENTS, ...loadSignups() };
+}
+
+export function findClientByCaseId(caseId: string): ClientUser | undefined {
+  return Object.values(getAllClients()).find((client) => client.caseId === caseId);
+}
+
+export function saveClientRecord(client: ClientUser) {
+  const signups = loadSignups();
+  signups[client.email] = client;
+  saveSignups(signups);
 }
 
 // Computes the next sequential case ID in the form VR-YYYY-NNNN by

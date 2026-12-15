@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CLIENTS } from "@/lib/users";
+import { findClientByCaseId } from "@/lib/users";
+import { profileForClient } from "@/lib/new-case";
 import { LocalLaborMarket } from "@/components/LocalLaborMarket";
 import { transferableOccupations } from "@/lib/labor-market";
 import {
@@ -89,8 +90,18 @@ export function HypoFilterGenerator() {
     setSaved(loadSaved(profile.caseId));
   }, [profile.caseId]);
 
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("case");
+    if (!requested) return;
+    const match = findClientByCaseId(requested);
+    if (!match) return;
+    setProfile(profileForClient(match));
+    setHypotheticals([]);
+    setNotice(`Loaded ${match.name}, ${match.caseId}. Location is the ZIP on the case. No client email was sent.`);
+  }, []);
+
   const client = useMemo(
-    () => Object.values(CLIENTS).find((item) => item.caseId === profile.caseId),
+    () => findClientByCaseId(profile.caseId),
     [profile.caseId],
   );
   const matches = searchJobs(jobQuery);
