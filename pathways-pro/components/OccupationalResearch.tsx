@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { caseAccess } from "@/lib/counselor-cases";
+import { loadSession } from "@/lib/session";
 import { findClientByCaseId } from "@/lib/users";
 import { primarySoc, STATE_FIPS } from "@/lib/labor-market";
 import {
@@ -33,6 +35,15 @@ export function OccupationalResearch({ caseId }: { caseId: string }) {
   const [history, setHistory] = useState("211.462-010");
   const [tsaMode, setTsaMode] = useState<"ssr-82-41" | "litigation">("ssr-82-41");
   const [savedNote, setSavedNote] = useState("");
+  const [gate, setGate] = useState<"pending" | "ok" | "denied" | "missing">("pending");
+  useEffect(() => {
+    const session = loadSession();
+    if (!session || session.role !== "counselor") {
+      setGate("denied");
+      return;
+    }
+    setGate(caseAccess(session, caseId));
+  }, [caseId]);
   const matches = useMemo(() => searchOccupations({ text, dot, soc, industry }), [text, dot, soc]);
   const detail = occupationDetail(selected);
   const residual = useMemo(() => residualOccupations(capacity).slice(0, 30), [capacity]);
@@ -63,6 +74,15 @@ export function OccupationalResearch({ caseId }: { caseId: string }) {
     link.download = `${caseId}-occupational-research.txt`;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  if (gate !== "ok") {
+    return (
+      <div className="space-y-2">
+        <p className="text-xs uppercase tracking-widest text-ink/50">{RESEARCH_NAME}</p>
+        <h1 className="text-2xl">{gate === "pending" ? "Checking case access…" : gate === "missing" ? "Case not found" : "Case not permitted"}</h1>
+      </div>
+    );
   }
 
   return (
