@@ -5,12 +5,11 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { loadSession } from "@/lib/session";
 import {
-  getCounselorClients,
   sortCaseload,
   type ClientUser,
   type CounselorUser,
 } from "@/lib/users";
-import { visibleCounselorsFor } from "@/lib/tenants";
+import { clientsForCounselor } from "@/lib/counselor-cases";
 import { isMasterAdmin } from "@/lib/rbac";
 
 type SortKey = "caseId" | "name";
@@ -34,16 +33,7 @@ export default function CaseloadPage() {
     // Tenant Admins see their whole agency's caseload; Tenant Users and
     // solopreneurs see only their own (visibleCounselorsFor returns just
     // [user] for those, so this is a no-op expansion for them).
-    const seen = new Set<string>();
-    const roster: ClientUser[] = [];
-    for (const c of visibleCounselorsFor(user)) {
-      for (const client of getCounselorClients(c)) {
-        if (!seen.has(client.email)) {
-          seen.add(client.email);
-          roster.push(client);
-        }
-      }
-    }
+    const roster = clientsForCounselor(user);
     const sorted =
       sortKey === "name"
         ? [...roster].sort((a, b) => {

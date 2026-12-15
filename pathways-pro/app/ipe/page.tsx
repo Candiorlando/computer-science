@@ -5,11 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { loadSession } from "@/lib/session";
 import {
   findClientByCaseId,
-  getCounselorClients,
   type AnyUser,
   type ClientUser,
   type CounselorUser,
 } from "@/lib/users";
+import { caseAccess, clientsForCounselor } from "@/lib/counselor-cases";
 import { loginPath } from "@/lib/client-auth";
 import {
   emptyIPE,
@@ -59,18 +59,26 @@ function CounselorView({
   caseIdParam: string | null;
 }) {
   const router = useRouter();
-  const clients = getCounselorClients(user);
-  const requested = caseIdParam ? findClientByCaseId(caseIdParam) ?? clients.find((c) => c.caseId === caseIdParam) : undefined;
+  const clients = clientsForCounselor(user);
+  const requested = caseIdParam ? findClientByCaseId(caseIdParam) : undefined;
+  const access = caseIdParam ? caseAccess(user, caseIdParam) : "ok";
 
   const [pickedCaseId, setPickedCaseId] = useState<string | null>(null);
-  const selectedClient = requested ?? clients.find((c) => c.caseId === pickedCaseId);
+  const selectedClient = access === "ok" && requested
+    ? requested
+    : clients.find((c) => c.caseId === pickedCaseId);
 
-  if (caseIdParam && !requested) {
+  if (caseIdParam && access !== "ok") {
     return (
       <div className="space-y-3">
-        <h1 className="text-3xl">Case not found</h1>
-        <p className="text-sm text-ink/70">No client record matches {caseIdParam}. The builder did not open a different client.</p>
-        <button type="button" className="text-sm text-emerald-800 underline" onClick={() => router.replace("/ipe")}>Choose another case</button>
+        <h1 className="text-3xl">{access === "missing" ? "Case not found" : "Case not permitted"}</h1>
+        <p className="text-sm text-ink/70">
+          {access === "missing"
+            ? `No client record matches ${caseIdParam}.`
+            : `${caseIdParam} is not on this counselor's caseload.`}
+          {" "}The builder did not open a different client.
+        </p>
+        <button type="button" className="text-sm text-emerald-800 underline" onClick={() => router.replace("/ipe")}>Choose a case on your caseload</button>
       </div>
     );
   }

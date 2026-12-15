@@ -6,6 +6,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { loadSession } from "@/lib/session";
 import type { CounselorUser } from "@/lib/users";
 import { findClientByCaseId } from "@/lib/users";
+import { caseAccess } from "@/lib/counselor-cases";
 import { loadCaseNotes, notesForClient } from "@/lib/case-notes";
 import { CaseNotesPanel } from "@/components/CaseNotesPanel";
 import {
@@ -76,7 +77,8 @@ function CaseFileInner() {
   );
 
   if (!user) return null;
-  if (!client) {
+  const access = caseAccess(user, caseId);
+  if (!client || access === "missing") {
     return (
       <div className="space-y-3">
         <Link
@@ -86,6 +88,15 @@ function CaseFileInner() {
           ← Caseload
         </Link>
         <h1 className="text-2xl">Case not found</h1>
+      </div>
+    );
+  }
+  if (access === "denied") {
+    return (
+      <div className="space-y-3">
+        <Link href="/caseload" className="text-xs text-emerald-700 hover:underline">← Caseload</Link>
+        <h1 className="text-2xl">Case not permitted</h1>
+        <p className="text-sm text-ink/70">{caseId} is not on this counselor&apos;s caseload.</p>
       </div>
     );
   }

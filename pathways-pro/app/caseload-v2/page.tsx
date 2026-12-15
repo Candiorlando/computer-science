@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { loadSession } from "@/lib/session";
 import {
-  getCounselorClients,
   type ClientUser,
   type CounselorUser,
 } from "@/lib/users";
+import { clientsForCounselor } from "@/lib/counselor-cases";
 import { useDebounce } from "@/lib/use-debounce";
 import { notesForClient, loadCaseNotes, type CaseNote } from "@/lib/case-notes";
 import { loadIPE, type IPE } from "@/lib/ipe";
@@ -43,7 +43,7 @@ export default function CaseloadSplitView() {
 
   const clients = useMemo(() => {
     if (!user) return [];
-    return getCounselorClients(user);
+    return clientsForCounselor(user);
   }, [user]);
 
   // ── Fuzzy search across name, case ID, phone ──────────────────────

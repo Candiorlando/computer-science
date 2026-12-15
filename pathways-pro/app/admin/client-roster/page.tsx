@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Users, Search, ChevronRight, CircleDot } from "lucide-react";
 import { loadSession } from "@/lib/session";
-import { getCounselorClients, type ClientUser, type CounselorUser } from "@/lib/users";
-import { visibleCounselorsFor } from "@/lib/tenants";
+import { type ClientUser, type CounselorUser } from "@/lib/users";
+import { clientsForCounselor } from "@/lib/counselor-cases";
 
 const STATUS_COLORS: Record<ClientUser["status"], string> = {
   Intake: "text-blue-600",
@@ -29,15 +29,7 @@ export default function ClientRosterPage() {
 
   const clients = useMemo(() => {
     if (!user) return [];
-    const seen = new Set<string>();
-    const roster: ClientUser[] = [];
-    for (const counselor of visibleCounselorsFor(user)) {
-      for (const client of getCounselorClients(counselor)) {
-        if (seen.has(client.caseId)) continue;
-        seen.add(client.caseId);
-        roster.push(client);
-      }
-    }
+    const roster = clientsForCounselor(user);
     const q = query.trim().toLowerCase();
     if (!q) return roster;
     return roster.filter(
