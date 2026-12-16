@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { loginPath } from "@/lib/client-auth";
-import { loadSession } from "@/lib/session";
+import { clearSession, loadSession } from "@/lib/session";
 import { isAdminRole } from "@/lib/rbac";
 import type { AnyUser } from "@/lib/users";
 import { LeftNav } from "./LeftNav";
@@ -64,6 +64,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (!session && !onPublicPage) {
       const next = pathname + window.location.search;
       router.replace(loginPath(next));
+      return;
+    }
+    if (session?.role === "counselor" && session.demoAccess) {
+      void fetch("/api/demo-access").then(async (response) => {
+        if (response.status !== 403) return;
+        clearSession();
+        router.replace("/login?demo=ended");
+      });
     }
   }, [pathname, router, onPublicPage]);
 

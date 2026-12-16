@@ -576,15 +576,17 @@ function SignInPanel() {
     e.preventDefault();
     setError("");
     const { signInWithPassword } = await import("@/lib/client-auth");
-    const u = await signInWithPassword(email, password, role);
-    if (!u) {
+    const result = await signInWithPassword(email, password, role);
+    if (!result.ok) {
       setError(
-        DEMO_ACCESS_ENABLED
-          ? "Invalid credentials. Use the demo launcher on the sign-in page."
-          : "Invalid email or password.",
+        result.error ||
+          (DEMO_ACCESS_ENABLED
+            ? "Invalid credentials. Use the demo launcher on the sign-in page."
+            : "Invalid email or password."),
       );
       return;
     }
+    const u = result.user;
     saveSession(u);
     const dest =
       u.role === "business"

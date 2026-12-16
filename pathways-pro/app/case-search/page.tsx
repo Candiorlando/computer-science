@@ -21,6 +21,7 @@ import { loadCaseNotes } from "@/lib/case-notes";
 import { threadsForUser, unreadCount } from "@/lib/messages";
 import { seedDemoAccounts } from "@/lib/demo-accounts-seed";
 import { AddEntityModal } from "@/components/AddEntityModal";
+import DemoSampleCases from "@/components/DemoSampleCases";
 
 type CaseType = "client" | "vendor" | "business" | "partner";
 
@@ -73,7 +74,7 @@ function CaseSearchInner() {
     // Platform Master Admin manages tenants/pricing, not client PHI —
     // never lands on a case list, even by direct navigation.
     if (isMasterAdmin(s)) return router.replace("/admin/master-admin");
-    seedDemoAccounts();
+    if (s.role === "counselor" && !s.demoAccess) seedDemoAccounts();
     setUser(s);
   }, [router]);
 
@@ -120,6 +121,8 @@ function CaseSearchInner() {
           <span className="text-lg leading-none">+</span> Add Client, Business, Vendor, or Partner
         </button>
       </header>
+
+      {user.demoAccess && <DemoSampleCases />}
 
       {(totalUnread > 0 || totalPending > 0) && (
         <section

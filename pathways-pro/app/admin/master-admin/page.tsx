@@ -12,6 +12,7 @@ import {
   UserCog,
   Users,
 } from "lucide-react";
+import DemoInvitesPanel from "@/components/DemoInvitesPanel";
 import MasterAdminGuard from "@/components/MasterAdminGuard";
 import {
   loadTenants,
@@ -95,6 +96,8 @@ export default function MasterAdminPage() {
           </p>
         </div>
       </header>
+
+      <DemoInvitesPanel />
 
       <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Metric label="Contracted Counselors" value={String(totals.counselors)} icon={<Users className="w-4 h-4" />} />

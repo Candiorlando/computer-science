@@ -11,6 +11,7 @@ import {
 } from "@/lib/users";
 import { clientsForCounselor } from "@/lib/counselor-cases";
 import { isMasterAdmin } from "@/lib/rbac";
+import DemoSampleCases from "@/components/DemoSampleCases";
 
 type SortKey = "caseId" | "name";
 
@@ -58,6 +59,7 @@ export default function CaseloadPage() {
 
   return (
     <div className="space-y-6">
+      {user.demoAccess && <DemoSampleCases />}
       <header className="flex items-baseline justify-between gap-4 flex-wrap">
         <div>
           <p className="text-xs uppercase tracking-widest text-ink/50 mb-1">
