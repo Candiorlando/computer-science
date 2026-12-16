@@ -388,3 +388,69 @@ model TenantRecordShare {
   @@index([tenantId, resourceType, resourceId])
   @@index([expiresAt])
 }
+
+// Invite-only demo access. These tables are separate from the seeded
+// localStorage tenants and from the public demo accounts. Passwords are
+// scrypt hashes. The claim token itself is never stored — only a hash of
+// its random nonce.
+model DemoTenant {
+  id         String   @id
+  name       String
+  tenantType String
+  createdAt  DateTime @default(now())
+
+  invites DemoInvite[]
+  samples DemoSampleCase[]
+}
+
+model DemoInvite {
+  id               String    @id
+  organizationName String
+  contactName      String
+  email            String
+  tenantType       String
+  accessRole       String
+  accessDays       Int
+  status           String
+  inviteExpiresAt  DateTime
+  claimedAt        DateTime?
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  nonceHash        String
+  tenantId         String
+  tenant           DemoTenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account          DemoAccount?
+
+  @@index([email])
+  @@index([status])
+}
+
+model DemoAccount {
+  id               String   @id
+  email            String   @unique
+  contactName      String
+  organizationName String
+  tenantType       String
+  accessRole       String
+  passwordSaltHex  String
+  passwordHashHex  String
+  accessExpiresAt  DateTime
+  status           String
+  inviteId         String   @unique
+  tenantId         String
+  createdAt        DateTime @default(now())
+  invite           DemoInvite @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}
+
+model DemoSampleCase {
+  id          String @id
+  tenantId    String
+  displayName String
+  caseNumber  String
+  summary     String
+  tenant      DemoTenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}

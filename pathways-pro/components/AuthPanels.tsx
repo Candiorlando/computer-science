@@ -74,15 +74,17 @@ function SignInPanel() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    const u = await signInWithPassword(email, password, role);
-    if (!u) {
+    const result = await signInWithPassword(email, password, role);
+    if (!result.ok) {
       setError(
-        DEMO_ACCESS_ENABLED
-          ? "Invalid credentials. Try the demo account below."
-          : "Invalid email or password.",
+        result.error ||
+          (DEMO_ACCESS_ENABLED
+            ? "Invalid credentials. Try the demo account below."
+            : "Invalid email or password."),
       );
       return;
     }
+    const u = result.user;
     saveSession(u);
     if (u.role === "counselor" || u.role === "client") saveMode(u.role);
     router.push(u.role === "counselor" ? "/case-search" : "/portal");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -16,6 +16,7 @@ import {
 import type { Role } from "@/lib/users";
 import { LoginDemoEntry } from "@/components/public-demo/login-entry";
 import { safeNext, signInWithPassword } from "@/lib/client-auth";
+import { DEMO_ENDED_MESSAGE } from "@/lib/demo-invites";
 import { saveMode, saveSession } from "@/lib/session";
 import {
   REQUESTABLE_ROLES,
@@ -124,16 +125,22 @@ function LoginForm() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("demo") === "ended") setError(DEMO_ENDED_MESSAGE);
+  }, []);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setLoading(true);
-    const foundUser = await signInWithPassword(email, password);
-    if (!foundUser) {
+    const result = await signInWithPassword(email, password);
+    if (!result.ok) {
       setLoading(false);
-      setError("Invalid email or password.");
+      setError(result.error);
       return;
     }
+    const foundUser = result.user;
     saveSession(foundUser);
     if (foundUser.role === "counselor" || foundUser.role === "client") {
       saveMode(foundUser.role);

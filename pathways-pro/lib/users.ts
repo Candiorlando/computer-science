@@ -26,6 +26,15 @@ export interface CounselorUser {
   // counselor (pre-dates the multi-tenant model). See lib/tenants.ts.
   tenantId?: string;
   tenantRole?: "TENANT_ADMIN" | "TENANT_USER";
+  // Present only for an invite-only demo login. Sample cases for this
+  // tenant are loaded from the server, not from the public demo roster.
+  demoAccess?: {
+    tenantId: string;
+    organizationName: string;
+    tenantType: string;
+    accessRole: "TENANT_ADMIN" | "TENANT_USER";
+    accessExpiresAt: string;
+  };
 }
 
 export interface ClientUser {
