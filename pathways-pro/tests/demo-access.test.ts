@@ -9,6 +9,10 @@ import {
   isPublicDemoAccount,
 } from "../lib/demo-access";
 import {
+  MASTER_PASSWORD_HASH_HEX,
+  MASTER_PASSWORD_SALT_HEX,
+} from "../lib/master-password.server";
+import {
   demoPasswordMatches,
   demoRosterMatchesFlagList,
   evaluateLogin,
@@ -53,7 +57,14 @@ test("demo passwords and one-click demo sign-in are rejected while the flag is o
   }
 });
 
-test("the previous master password no longer signs in", () => {
+test("the stored master password is a scrypt salt and hash, and the previous password does not sign in", () => {
+  // 16-byte salt and 64-byte scrypt key (Node's default key length), hex-encoded.
+  assert.match(MASTER_PASSWORD_SALT_HEX, /^[0-9a-f]{32}$/);
+  assert.match(MASTER_PASSWORD_HASH_HEX, /^[0-9a-f]{128}$/);
+  assert.equal(Buffer.from(MASTER_PASSWORD_SALT_HEX, "hex").toString("hex"), MASTER_PASSWORD_SALT_HEX);
+  assert.equal(Buffer.from(MASTER_PASSWORD_HASH_HEX, "hex").toString("hex"), MASTER_PASSWORD_HASH_HEX);
+
+  assert.equal(demoPasswordMatches(MASTER_ADMIN_EMAIL, "MasterAdmin1!"), false);
   const previous = evaluateLogin({
     email: MASTER_ADMIN_EMAIL,
     password: "MasterAdmin1!",
